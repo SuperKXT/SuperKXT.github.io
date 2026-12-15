@@ -1,4 +1,4 @@
-.thumbnail {display:inline-block; overflow:hidden; background-repeat: no-repeat; background-image:url(portfolio/thumbnails.png); border-radius: 10px;}
+.thumbnail {display:inline-block; overflow:hidden; background-repeat: no-repeat; background-image:url(portfolio/thumbnails.webp); border-radius: 10px;}
 
 
 .l1 {width:100px; height:100px; background-position: 0px 0px;}
@@ -422,7 +422,7 @@ body {
 	
 	@font-face {
 		font-family: Aldo;
-		src: url('aldotheapache.ttf');
+		src: url('aldotheapache.woff2');
 	}
 	
 	#nav.navFixed {
