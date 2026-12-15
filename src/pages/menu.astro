@@ -62,7 +62,7 @@ const details: { name: keyof typeof titleMap; items: string[] }[] = [
 ];
 ---
 
-<Layout title="Menu">
+<Layout title="Menu" description="Our two-week rotating meal menu, in Urdu.">
   <Font slot="head" cssVariable="--font-noto-nastaliq-urdu" preload />
   <main class="brutal menu" dir="rtl" lang="ur">
     <h1>مینیو</h1>
@@ -139,7 +139,7 @@ const details: { name: keyof typeof titleMap; items: string[] }[] = [
     /* Phones: smaller text and spacing, so more days fit on screen. */
     @media (max-width: 639px) {
       gap: 1.25em;
-      font-size: 15px;
+      font-size: 0.9375rem;
     }
   }
 
@@ -251,10 +251,9 @@ const details: { name: keyof typeof titleMap; items: string[] }[] = [
   /* A light tint of the dish's color, readable in both themes. */
   .dish,
   .detail li {
-    background-color: color-mix(
-      in srgb,
-      var(--kind) calc(22% + 8% * var(--dark)),
-      var(--surface)
+    background-color: light-dark(
+      color-mix(in srgb, var(--kind) 22%, var(--surface)),
+      color-mix(in srgb, var(--kind) 30%, var(--surface))
     );
     color: var(--ink);
   }
@@ -264,10 +263,9 @@ const details: { name: keyof typeof titleMap; items: string[] }[] = [
     border-color: var(--primary);
     /* The other cards' shadows are purple too in the dark theme: a tinted
        background makes today stand out in both. */
-    background-color: color-mix(
-      in srgb,
-      var(--primary) calc(14% + 14% * var(--dark)),
-      var(--surface)
+    background-color: light-dark(
+      color-mix(in srgb, var(--primary) 14%, var(--surface)),
+      color-mix(in srgb, var(--primary) 28%, var(--surface))
     );
     box-shadow: calc(var(--lift) + 2px) calc(var(--lift) + 2px) 0 var(--primary);
     translate: -2px -2px;
@@ -329,8 +327,6 @@ const details: { name: keyof typeof titleMap; items: string[] }[] = [
   }
 
   /* --- Linking days and categories (CSS only) -------------------------- */
-  /* !important: the layout's base styles set a transition on every element
-     with !important, as .pressable does. */
   .detail,
   .detail-title,
   .day,
@@ -342,10 +338,10 @@ const details: { name: keyof typeof titleMap; items: string[] }[] = [
       box-shadow 160ms ease-out,
       border-color 160ms linear,
       background-color 160ms linear,
-      color 160ms linear !important;
+      color 160ms linear;
 
     @media (prefers-reduced-motion: reduce) {
-      transition: none !important;
+      transition: none;
     }
   }
 
@@ -383,10 +379,9 @@ const details: { name: keyof typeof titleMap; items: string[] }[] = [
     .detail.chicken,
   .detail:hover {
     translate: -4px -4px;
-    background-color: color-mix(
-      in srgb,
-      var(--kind) calc(30% - 10% * var(--dark)),
-      var(--surface)
+    background-color: light-dark(
+      color-mix(in srgb, var(--kind) 30%, var(--surface)),
+      color-mix(in srgb, var(--kind) 20%, var(--surface))
     );
     box-shadow: calc(var(--lift) + 4px) calc(var(--lift) + 4px) 0 var(--kind);
 

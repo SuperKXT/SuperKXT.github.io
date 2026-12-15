@@ -5,7 +5,10 @@ import { MAX_LEAVES, MIN_LEAVES } from "../binary-tree/tree.ts";
 const START = 12;
 ---
 
-<Layout title="Balanced Binary Tree">
+<Layout
+  title="Balanced Binary Tree"
+  description="Draw a balanced binary tree with any number of leaves, as a picture or as ASCII art."
+>
   <main id="tree-app" class="brutal">
     <div class="wrap">
       <header>
@@ -612,15 +615,5 @@ const START = 12;
       text-decoration-thickness: 2px;
       text-underline-offset: 0.2em;
     }
-  }
-
-  .visually-hidden {
-    position: absolute;
-    clip-path: inset(50%);
-    overflow: hidden;
-    inline-size: 1px;
-    block-size: 1px;
-    margin: -1px;
-    white-space: nowrap;
   }
 </style>

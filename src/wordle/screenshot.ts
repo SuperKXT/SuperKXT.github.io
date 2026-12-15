@@ -76,7 +76,7 @@ const width = (c: TComponent): number => c.x1 - c.x0 + 1;
 const height = (c: TComponent): number => c.y1 - c.y0 + 1;
 const centerY = (c: TComponent): number => (c.y0 + c.y1) / 2;
 const median = (values: number[]): number => {
-  const sorted = [...values].sort((a, b) => a - b);
+  const sorted = values.toSorted((a, b) => a - b);
   return sorted[Math.floor(sorted.length / 2)] ?? 0;
 };
 
@@ -180,7 +180,7 @@ const findComponents = (image: TImage, classes: Uint8Array): TComponent[] => {
 /** Groups components into horizontal rows, each sorted left to right. */
 const groupRows = (components: TComponent[]): TComponent[][] => {
   const rows: TComponent[][] = [];
-  for (const c of [...components].sort((a, b) => centerY(a) - centerY(b))) {
+  for (const c of components.toSorted((a, b) => centerY(a) - centerY(b))) {
     const row = rows.at(-1);
     if (row && Math.abs(centerY(c) - centerY(row[0]!)) < height(c) * 0.4) {
       row.push(c);

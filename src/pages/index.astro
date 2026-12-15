@@ -21,7 +21,10 @@ const earlierVersions = [
 ];
 ---
 
-<Layout title="Saad Khan">
+<Layout
+  title="Saad Khan"
+  description="Saad Khan’s home on the web: where to find him, and a playground of small things he’s built."
+>
   <main class="brutal home">
     <h1 class="visually-hidden">Saad Khan</h1>
     <div class="logo">
@@ -116,7 +119,7 @@ const earlierVersions = [
       fill: #a78bfa;
     }
     & :global([fill="#079abf"]) {
-      fill: color-mix(in srgb, #a78bfa var(--is-dark), #7c3aed);
+      fill: light-dark(#7c3aed, #a78bfa);
     }
   }
 
@@ -229,15 +232,5 @@ const earlierVersions = [
         }
       }
     }
-  }
-
-  .visually-hidden {
-    position: absolute;
-    clip-path: inset(50%);
-    overflow: hidden;
-    inline-size: 1px;
-    block-size: 1px;
-    margin: -1px;
-    white-space: nowrap;
   }
 </style>
