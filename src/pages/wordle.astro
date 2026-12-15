@@ -7,6 +7,10 @@ const pattern = Array.from({ length: 5 }, (_, idx) => idx + 1);
   <main>
     <header>
       <h1>Wordle Finder</h1>
+      <button type="button" id="import" title="Or paste / drop a screenshot anywhere">
+        Import screenshot
+      </button>
+      <input type="file" id="import-file" accept="image/*" hidden />
     </header>
 
     <div id="results"></div>
@@ -78,6 +82,11 @@ const pattern = Array.from({ length: 5 }, (_, idx) => idx + 1);
 
 <script>
   import { findWordle } from "../wordle/wordle.ts";
+  import {
+    guessesToConstraints,
+    readWordleScreenshot,
+    ScreenshotError,
+  } from "../wordle/screenshot.ts";
 
   const keys = document.querySelectorAll<HTMLDivElement>(
     "#keyboard > .row > div",
@@ -303,7 +312,7 @@ const pattern = Array.from({ length: 5 }, (_, idx) => idx + 1);
 
       const words = findWordle({
         pattern,
-        known: known.join(""),
+        known: [...new Set(known)].join(""),
         unavailable: unavailable?.value.toLowerCase() ?? "",
       });
 
@@ -334,6 +343,93 @@ const pattern = Array.from({ length: 5 }, (_, idx) => idx + 1);
       active?.focus();
     });
   }
+
+  const showMessage = (text: string): void => {
+    if (!results) return;
+    const el = document.createElement("p");
+    el.className = "message";
+    el.textContent = text;
+    results.replaceChildren(el);
+  };
+
+  const readImage = async (blob: Blob): Promise<ImageData> => {
+    const bitmap = await createImageBitmap(blob);
+    const canvas = document.createElement("canvas");
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    if (!ctx) throw new Error("Canvas is not supported.");
+    ctx.drawImage(bitmap, 0, 0);
+    bitmap.close();
+    return ctx.getImageData(0, 0, canvas.width, canvas.height);
+  };
+
+  const importScreenshot = async (blob: Blob): Promise<void> => {
+    showMessage("Reading screenshot…");
+    let guesses;
+    try {
+      guesses = readWordleScreenshot(await readImage(blob));
+    } catch (error) {
+      showMessage(
+        error instanceof ScreenshotError
+          ? error.message
+          : "Couldn't open that image.",
+      );
+      return;
+    }
+
+    const { positions, unavailable: absent } = guessesToConstraints(guesses);
+    [...inputMap.values()].forEach((input, i) => {
+      const { right, wrong } = positions[i] ?? { right: "", wrong: "" };
+      input.value = right || wrong;
+      input.className = right ? "right" : wrong ? "wrong" : "";
+      input.dataset.alsoWrong = right ? wrong : "";
+      updateAlsoWrongDisplay(input);
+    });
+    if (unavailable) {
+      unavailable.value = absent;
+      unavailable.className = absent.length > 0 ? "unavailable" : "";
+    }
+    keyMap.forEach((_, key) => updateKeyStatus(key));
+    if (form instanceof HTMLFormElement) form.requestSubmit();
+  };
+
+  const fileInput = document.querySelector<HTMLInputElement>("#import-file");
+  document.getElementById("import")?.addEventListener("click", () => {
+    fileInput?.click();
+  });
+  fileInput?.addEventListener("change", () => {
+    const file = fileInput.files?.[0];
+    fileInput.value = "";
+    if (file) void importScreenshot(file);
+  });
+
+  const imageFrom = (data: DataTransfer | null): File | undefined =>
+    [...(data?.files ?? [])].find((file) => file.type.startsWith("image/"));
+
+  document.addEventListener("paste", (ev) => {
+    const image = imageFrom(ev.clipboardData);
+    if (!image) return;
+    ev.preventDefault();
+    void importScreenshot(image);
+  });
+
+  const main = document.querySelector("main");
+  document.addEventListener("dragover", (ev) => {
+    if (!ev.dataTransfer?.types.includes("Files")) return;
+    ev.preventDefault();
+    main?.classList.add("dropping");
+  });
+  document.addEventListener("dragleave", (ev) => {
+    if (ev.relatedTarget === null) main?.classList.remove("dropping");
+  });
+  document.addEventListener("drop", (ev) => {
+    main?.classList.remove("dropping");
+    const image = imageFrom(ev.dataTransfer);
+    if (!image) return;
+    ev.preventDefault();
+    void importScreenshot(image);
+  });
 
   if (import.meta.env.DEV) {
     const STATE_KEY = "wordle-finder";
@@ -399,6 +495,44 @@ const pattern = Array.from({ length: 5 }, (_, idx) => idx + 1);
 
   #wordle-form {
     display: contents;
+  }
+
+  main:global(.dropping) {
+    outline: 3px dashed var(--border-color);
+    outline-offset: -8px;
+  }
+
+  header {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--spacing-2);
+
+    & > h1 {
+      margin: 0;
+    }
+  }
+
+  #import {
+    all: unset;
+    cursor: pointer;
+    font-weight: 900;
+    font-size: 0.85em;
+    padding: var(--spacing-1) var(--spacing-3);
+    border: 2px solid var(--border-color);
+    border-radius: 5px;
+    background-color: var(--info-bg);
+    color: var(--info-color);
+    outline-style: solid;
+    outline-color: currentColor;
+    outline-width: 0px;
+    outline-offset: 0px;
+
+    &:hover,
+    &:focus-visible {
+      outline-width: 2px;
+      outline-offset: 3px;
+    }
   }
 
   #keyboard {
@@ -578,6 +712,13 @@ const pattern = Array.from({ length: 5 }, (_, idx) => idx + 1);
     align-content: center;
     flex: 1;
     overflow: auto;
+
+    & > :global(.message) {
+      margin: 0;
+      font-weight: 700;
+      text-align: center;
+      max-width: 350px;
+    }
 
     & > :global(div) {
       font-weight: 900;
