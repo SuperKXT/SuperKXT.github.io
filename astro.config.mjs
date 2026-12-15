@@ -34,6 +34,7 @@ export default defineConfig({
       provider: fontProviders.google(),
       name: "Barlow",
       cssVariable: "--font-barlow",
+      weights: ["400", "700", "800"],
     },
     {
       provider: fontProviders.google(),
