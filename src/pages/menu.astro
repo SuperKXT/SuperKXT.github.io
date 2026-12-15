@@ -64,198 +64,367 @@ const details: { name: keyof typeof titleMap; items: string[] }[] = [
 
 <Layout title="Menu">
   <Font slot="head" cssVariable="--font-noto-nastaliq-urdu" preload />
-  <main>
+  <main class="brutal menu" dir="rtl" lang="ur">
     <h1>مینیو</h1>
-    <div class="day-grid">
-      {
-        menuList.map((r, idx) => (
-          <div id={`day-${idx}`} class="day-item">
-            <div class="day-no">{dayNumbers[idx]}</div>
-            <div class="day-name">{dayNames[idx % 7]}</div>
-            <div class="day-menu">
-              {r.map((item) => (
-                <div class={classMap[item]}>{item}</div>
-              ))}
-            </div>
-          </div>
-        ))
-      }
+
+    <div class="weeks">
+      {[0, 1].map((week) => (
+        <ol class="week" start={week * 7 + 1}>
+          {menuList.slice(week * 7, week * 7 + 7).map((dishes, i) => {
+            const idx = week * 7 + i;
+            return (
+              <li id={`day-${idx}`} class="day">
+                <span class="day-no">{dayNumbers[idx]}</span>
+                <span class="day-name">{dayNames[idx % 7]}</span>
+                <span class="dishes">
+                  {dishes.map((dish) => (
+                    <span class={`dish ${classMap[dish] ?? "other"}`}>
+                      {dish}
+                    </span>
+                  ))}
+                </span>
+                <span class="today-tag" hidden>
+                  آج
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+      ))}
     </div>
-    <div class="detail-grid">
-      {
-        details.map((r) => (
-          <div class={`detail-item light ${r.name}`}>
-            <div class={`detail-title ${r.name}`}>{titleMap[r.name]}</div>
+
+    <div class="details">
+      {details.map((r) => (
+        <section
+          class={`detail ${r.name}`}
+          aria-labelledby={`detail-${r.name}`}
+        >
+          <h2 id={`detail-${r.name}`} class="detail-title">
+            {titleMap[r.name]}
+          </h2>
+          <ul>
             {r.items.map((item) => (
-              <div class={r.name}>{item}</div>
+              <li>{item}</li>
             ))}
-          </div>
-        ))
-      }
+          </ul>
+        </section>
+      ))}
     </div>
   </main>
 </Layout>
 
 <style>
-  main {
+  .menu {
+    /* One color per kind of dish. Chips get a light tint of it. */
+    --veggie: var(--yellow);
+    --dal: var(--green);
+    --chicken: #ff8fa3;
+    --other: #8ec5ff;
+
     display: flex;
     flex-direction: column;
-    max-width: 1000px;
+    gap: 1.75em;
+    max-inline-size: 68em;
     margin-inline: auto;
-    padding: var(--spacing-3);
-    /* Start below the home and theme buttons in the top corner. */
-    padding-block-start: calc(44px + 2rem);
-    gap: var(--spacing-3);
+    /* Clear the home and theme buttons in the top corner. */
+    padding: calc(44px + 1.5em) max(1.25em, env(safe-area-inset-left, 0px)) 2em;
     font-family: var(--font-noto-nastaliq-urdu), system-ui, sans-serif;
-  }
-  div {
-    border-radius: 10px;
-    padding-inline: var(--spacing-3);
-    background-color: var(--bg);
-    color: var(--fg);
-    border: 2px solid var(--border-color);
-    white-space: nowrap;
-    text-overflow: ellipsis;
-  }
-  h1 {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-  }
-  .day-grid {
-    display: flex;
-    flex-direction: column;
-    padding: 0;
-    gap: var(--spacing-2);
-    border: none;
-  }
-  .day-item {
-    display: grid;
-    grid-template-columns: 1fr 2fr 10fr;
-    padding: 0;
-    gap: var(--spacing-2);
-    direction: rtl;
-    border: 0;
-  }
-  .day-no {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    background-color: var(--day-bg);
-    color: var(--day-color);
-    height: 50px;
-  }
-  .day-name {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    height: 50px;
-  }
+    font-size: max(1.05rem, 16px);
+    container: menu / inline-size;
 
-  .active > :is(.day-name, .day-no) {
-    background-color: var(--day-bg);
-    color: var(--day-color);
-  }
-  .active * {
-    border-color: var(--highlight-fg) !important;
+    @media (min-width: 640px) {
+      padding-block-start: 1em;
+    }
 
-    &:is(.day-name, .day-no) {
-      background-color: var(--highlight-bg) !important;
-      color: var(--highlight-fg) !important;
+    /* Phones: smaller text and spacing, so more days fit on screen. */
+    @media (max-width: 639px) {
+      gap: 1.25em;
+      font-size: 15px;
     }
   }
 
-  .day-menu {
-    display: flex;
-    flex-wrap: nowrap;
+  h1 {
+    align-self: center;
+    font-size: 2.4em;
+    font-weight: 700;
+    line-height: 1.6;
+  }
+
+  ol,
+  ul {
+    margin: 0;
     padding: 0;
-    border: 0;
-    height: 50px;
+    list-style: none;
   }
-  .day-menu > div {
-    border-radius: 0;
-    flex: 1;
-    display: flex;
-    align-items: center;
-    height: 50px;
+
+  /* A colored tag; Nastaliq needs a tall line and extra room below. */
+  .dish,
+  .detail li,
+  .detail-title,
+  .today-tag {
+    display: inline-block;
+    padding: 0.25em 0.75em 0.15em;
+    border: 2px solid var(--ink);
+    border-radius: 8px;
+    color: var(--on-fill);
+    line-height: 1.9;
+    white-space: nowrap;
   }
-  .day-menu > :not(.veggie, .chicken, .dal) {
-    background-color: var(--info-bg);
-    color: var(--info-color);
-  }
-  .day-menu > :first-child {
-    border-start-start-radius: 10px;
-    border-end-start-radius: 10px;
-  }
-  .day-menu > :last-child {
-    border-end-end-radius: 10px;
-    border-start-end-radius: 10px;
-  }
-  .day-menu > :not(:first-child) {
-    border-inline-start: none;
-  }
-  .detail-grid {
-    display: flex;
-    flex-wrap: nowrap;
-    border: none;
-    gap: var(--spacing-3);
-    direction: rtl;
-  }
-  .detail-item {
-    flex: 1;
-    display: grid;
-    padding: var(--spacing-2);
-    gap: var(--spacing-2);
-    margin-top: 35px;
-    padding-top: 35px;
-    grid-template-columns: repeat(2, 1fr);
-    grid-auto-rows: max-content;
-    position: relative;
-  }
-  .detail-title {
-    position: absolute;
-    height: 50px;
-    width: 150px;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    top: -25px;
-    left: calc(50% - 75px);
-  }
-  .detail-item > div {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    height: 50px;
-  }
+
   .veggie {
-    background-color: var(--warning-bg);
-    color: var(--warning-color);
-    border-color: currentColor;
-  }
-  .veggie.light {
-    background-color: var(--warning-light-bg);
+    --kind: var(--veggie);
   }
   .dal {
-    background-color: var(--success-bg);
-    color: var(--success-color);
-    border-color: currentColor;
-  }
-  .dal.light {
-    background-color: var(--success-light-bg);
+    --kind: var(--dal);
   }
   .chicken {
-    background-color: var(--error-bg);
-    color: var(--error-color);
-    border-color: currentColor;
+    --kind: var(--chicken);
   }
-  .chicken.light {
-    background-color: var(--error-light-bg);
+  .other {
+    --kind: var(--other);
   }
-  @media (max-width: 768px) {
-    .detail-grid {
-      flex-direction: column;
+
+  /* --- The two weeks --------------------------------------------------- */
+  .weeks {
+    display: grid;
+    gap: 0.8em 3em;
+
+    @container menu (inline-size > 820px) {
+      grid-template-columns: 1fr 1fr;
     }
+  }
+
+  .week {
+    display: flex;
+    flex-direction: column;
+    gap: 0.8em;
+
+    @container menu (inline-size < 600px) {
+      gap: 0.6em;
+    }
+  }
+
+  .day {
+    display: grid;
+    grid-template-columns: 3em 5.5em minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 1em;
+    min-block-size: 3.5em;
+    padding: 0.4em 0.75em;
+    border: 2px solid var(--ink);
+    border-radius: var(--radius);
+    background-color: var(--surface);
+    box-shadow: var(--lift) var(--lift) 0 var(--shadow);
+
+    @container menu (inline-size < 600px) {
+      grid-template-columns: 2.2em 4em minmax(0, 1fr) auto;
+      gap: 0.6em;
+      min-block-size: 3.2em;
+      padding: 0.25em 0.5em;
+    }
+  }
+
+  .day-no {
+    display: grid;
+    place-items: center;
+    block-size: 2.4em;
+
+    @container menu (inline-size < 600px) {
+      block-size: 2.1em;
+    }
+    border-radius: 8px;
+    background-color: var(--primary-soft);
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  .day-name {
+    line-height: 2.2;
+  }
+
+  .dishes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5em;
+  }
+
+  /* A light tint of the dish's color, readable in both themes. */
+  .dish,
+  .detail li {
+    background-color: color-mix(
+      in srgb,
+      var(--kind) calc(22% + 8% * var(--dark)),
+      var(--surface)
+    );
+    color: var(--ink);
+  }
+
+  /* Today: lifted, in the primary color, with a tag at the row's end. */
+  .day:global(.active) {
+    border-color: var(--primary);
+    /* The other cards' shadows are purple too in the dark theme: a tinted
+       background makes today stand out in both. */
+    background-color: color-mix(
+      in srgb,
+      var(--primary) calc(14% + 14% * var(--dark)),
+      var(--surface)
+    );
+    box-shadow: calc(var(--lift) + 2px) calc(var(--lift) + 2px) 0 var(--primary);
+    translate: -2px -2px;
+
+    & .day-no {
+      background-color: var(--primary);
+      color: var(--on-primary);
+    }
+  }
+
+  .today-tag {
+    background-color: var(--primary);
+    color: var(--on-primary);
+    font-size: 0.9em;
+    rotate: -4deg;
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  /* --- What each kind of dish can be ----------------------------------- */
+  .details {
+    display: grid;
+    gap: 2.5em 2em;
+    /* Room for the cards' title tags, which stick out above them. */
+    margin-block-start: 1em;
+
+    @container menu (inline-size > 700px) {
+      grid-template-columns: repeat(3, 1fr);
+    }
+  }
+
+  .detail {
+    position: relative;
+    padding: 2.5em 1em 1em;
+    border: 2px solid var(--ink);
+    border-radius: 16px;
+    background-color: var(--surface);
+    box-shadow: var(--lift) var(--lift) 0 var(--shadow);
+
+    & ul {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 0.5em;
+    }
+  }
+
+  .detail-title {
+    position: absolute;
+    inset-block-start: -1.2em;
+    inset-inline-start: 50%;
+    translate: 50% 0;
+    background-color: var(--kind);
+    box-shadow: 3px 3px 0 var(--shadow);
+    font-size: 1.2em;
+    font-weight: 700;
+  }
+
+  /* --- Linking days and categories (CSS only) -------------------------- */
+  /* !important: the layout's base styles set a transition on every element
+     with !important, as .pressable does. */
+  .detail,
+  .detail-title,
+  .day,
+  .dish {
+    transition:
+      translate 160ms ease-out,
+      rotate 160ms ease-out,
+      scale 160ms ease-out,
+      box-shadow 160ms ease-out,
+      border-color 160ms linear,
+      background-color 160ms linear,
+      color 160ms linear !important;
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none !important;
+    }
+  }
+
+  /* A day reacts to the pointer like the site's buttons: it lifts, and its
+     dishes fill with their colors. */
+  @media (hover: hover) {
+    .day:hover {
+      translate: -3px -3px;
+      box-shadow: calc(var(--lift) + 3px) calc(var(--lift) + 3px) 0
+        var(--shadow);
+    }
+
+    .day:global(.active):hover {
+      box-shadow: calc(var(--lift) + 3px) calc(var(--lift) + 3px) 0
+        var(--primary);
+    }
+  }
+
+  .day:hover .dish {
+    background-color: var(--kind);
+    color: var(--on-fill);
+  }
+
+  /* A category card lights up when a day that serves it is hovered or, with
+     nothing hovered, for today: it lifts onto a shadow in its own color, and
+     its dishes fill in. */
+  .menu:has(.day:hover .dish.veggie) .detail.veggie,
+  .menu:has(.day:hover .dish.dal) .detail.dal,
+  .menu:has(.day:hover .dish.chicken) .detail.chicken,
+  .menu:not(:has(.day:hover, .detail:hover)):has(.day.active .dish.veggie)
+    .detail.veggie,
+  .menu:not(:has(.day:hover, .detail:hover)):has(.day.active .dish.dal)
+    .detail.dal,
+  .menu:not(:has(.day:hover, .detail:hover)):has(.day.active .dish.chicken)
+    .detail.chicken,
+  .detail:hover {
+    translate: -4px -4px;
+    background-color: color-mix(
+      in srgb,
+      var(--kind) calc(30% - 10% * var(--dark)),
+      var(--surface)
+    );
+    box-shadow: calc(var(--lift) + 4px) calc(var(--lift) + 4px) 0 var(--kind);
+
+    & li {
+      background-color: var(--kind);
+      color: var(--on-fill);
+    }
+
+    & .detail-title {
+      rotate: -6deg;
+      scale: 1.12;
+    }
+  }
+
+  /* Hovering a category card lights up the days that serve it. */
+  .menu:has(.detail.veggie:hover) .day:has(.dish.veggie),
+  .menu:has(.detail.dal:hover) .day:has(.dish.dal),
+  .menu:has(.detail.chicken:hover) .day:has(.dish.chicken) {
+    translate: -3px -3px;
+    box-shadow: calc(var(--lift) + 3px) calc(var(--lift) + 3px) 0
+      var(--day-kind);
+  }
+
+  .day:has(.dish.veggie) {
+    --day-kind: var(--veggie);
+  }
+  .day:has(.dish.dal) {
+    --day-kind: var(--dal);
+  }
+  .day:has(.dish.chicken) {
+    --day-kind: var(--chicken);
+  }
+
+  .menu:has(.detail.veggie:hover) .dish.veggie,
+  .menu:has(.detail.dal:hover) .dish.dal,
+  .menu:has(.detail.chicken:hover) .dish.chicken {
+    background-color: var(--kind);
+    color: var(--on-fill);
   }
 </style>
 
@@ -268,5 +437,16 @@ const details: { name: keyof typeof titleMap; items: string[] }[] = [
   const daysSince = todayDays - startDays;
   const currIdx = daysSince % 14;
   const item = document.getElementById(`day-${currIdx}`);
-  item?.classList.add("active");
+  if (item) {
+    item.classList.add("active");
+    item.setAttribute("aria-current", "date");
+    const tag = item.querySelector<HTMLElement>(".today-tag");
+    if (tag) tag.hidden = false;
+
+    // On short screens (mostly phones), bring today into view on load.
+    const { top, bottom } = item.getBoundingClientRect();
+    if (!location.hash && (top < 0 || bottom > innerHeight)) {
+      item.scrollIntoView({ block: "center", behavior: "instant" });
+    }
+  }
 </script>
