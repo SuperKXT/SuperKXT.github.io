@@ -7,6 +7,7 @@ interface Props {
 const { title } = Astro.props;
 const pathname = Astro.url.pathname.endsWith("/") ? Astro.url.pathname : `${Astro.url.pathname}/`;
 const canonicalURL = new URL(pathname, Astro.site);
+const isHome = pathname === "/";
 ---
 
 <!doctype html>
@@ -23,8 +24,18 @@ const canonicalURL = new URL(pathname, Astro.site);
     <slot name="head" />
   </head>
   <body>
-    <input type="checkbox" name="toggle-theme" id="toggle-theme" aria-label="Switch light or dark theme" />
-    <label for="toggle-theme" class="theme-toggle">
+    <div class="corner">
+      {
+        !isHome && (
+          <a href="/" class="corner-button home-link" aria-label="Home">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3.5 11 12 3.8l8.5 7.2M6 9v11h4.5v-5.5h3V20H18V9" />
+            </svg>
+          </a>
+        )
+      }
+      <input type="checkbox" name="toggle-theme" id="toggle-theme" aria-label="Switch light or dark theme" />
+      <label for="toggle-theme" class="corner-button theme-toggle">
       <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true">
         <path d="M20.5 13.2A8.5 8.5 0 1 1 10.8 3.5a6.6 6.6 0 0 0 9.7 9.7z" />
       </svg>
@@ -32,7 +43,8 @@ const canonicalURL = new URL(pathname, Astro.site);
         <circle cx="12" cy="12" r="4.2" />
         <path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" />
       </svg>
-    </label>
+      </label>
+    </div>
     <slot />
   </body>
 </html>
@@ -196,11 +208,17 @@ const canonicalURL = new URL(pathname, Astro.site);
     white-space: nowrap;
   }
 
-  .theme-toggle {
+  /* Home and theme buttons, pinned to the top-right corner of every page. */
+  .corner {
     position: fixed;
     z-index: 10;
     inset-block-start: max(1rem, env(safe-area-inset-top, 0px));
     inset-inline-end: max(1rem, env(safe-area-inset-right, 0px));
+    display: flex;
+    gap: 10px;
+  }
+
+  .corner-button {
     display: grid;
     place-items: center;
     inline-size: 44px;
@@ -436,7 +454,7 @@ const canonicalURL = new URL(pathname, Astro.site);
 
   /* Something you can press: hard shadow, lifts on hover and focus, sinks on press. */
   .pressable,
-  .theme-toggle {
+  .corner-button {
     border: 2px solid var(--ink);
     border-radius: var(--radius);
     box-shadow: var(--lift) var(--lift) 0 var(--shadow);
@@ -469,6 +487,7 @@ const canonicalURL = new URL(pathname, Astro.site);
   /* Focus is part of the look: the control lifts, and its border and shadow
      take the focus color. */
   .pressable:focus-visible,
+  .corner-button:focus-visible,
   #toggle-theme:focus-visible + .theme-toggle {
     outline: none;
     translate: -2px -2px;

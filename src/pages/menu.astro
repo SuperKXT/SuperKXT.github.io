@@ -103,6 +103,8 @@ const details: { name: keyof typeof titleMap; items: string[] }[] = [
     max-width: 1000px;
     margin-inline: auto;
     padding: var(--spacing-3);
+    /* Start below the home and theme buttons in the top corner. */
+    padding-block-start: calc(44px + 2rem);
     gap: var(--spacing-3);
     font-family: var(--font-noto-nastaliq-urdu), system-ui, sans-serif;
   }
