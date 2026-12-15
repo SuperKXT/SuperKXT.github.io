@@ -1,356 +1,485 @@
 ---
 import Layout from "../layouts/Layout.astro";
-const pattern = Array.from({ length: 5 }, (_, idx) => idx + 1);
+
+const ROWS = 6;
+const COLS = 5;
+const KEY_ROWS = ["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"]; // cspell:disable-line
 ---
 
 <Layout title="Wordle Finder">
-  <main>
-    <header>
-      <h1>Wordle Finder</h1>
-      <button type="button" id="import" title="Or paste / drop a screenshot anywhere">
-        Import screenshot
-      </button>
-      <input type="file" id="import-file" accept="image/*" hidden />
-    </header>
+  <main id="app" class="brutal">
+    <div class="layout">
+      <div class="play">
+        <header>
+          <h1>
+            Wordle <span class="tag">Finder</span>
+          </h1>
+        </header>
 
-    <div id="results"></div>
+        <div class="actions">
+          <button
+            type="button"
+            id="import"
+            class="button primary pressable"
+            aria-describedby="import-hint"
+          >
+            Import screenshot
+          </button>
+          <button type="button" id="clear" class="button pressable">
+            Clear
+          </button>
+          <input type="file" id="import-file" accept="image/*" hidden />
+        </div>
+        <p id="import-hint" class="hint">
+          Pasting or Dropping a screenshot also works.
+        </p>
+        <p id="message" class="message" role="status" hidden></p>
 
-    <form id="wordle-form">
-      <div id="pattern">
-        {
-          pattern.map((p) => (
-            <div class="char-wrapper">
-              <button type="button" class="arrow up">
-                ▲
-              </button>
-              <input id={`char-${p}`} />
-              <button type="button" class="arrow down">
-                ▼
-              </button>
-              <div class="also-wrong" />
+        <div id="board" aria-label="Your guesses" role="group">
+          {Array.from({ length: ROWS }, (_, row) => (
+            <div
+              class="board-row"
+              role="group"
+              aria-label={`Guess ${row + 1}`}
+              hidden={row > 0}
+            >
+              {Array.from({ length: COLS }, () => (
+                <button
+                  type="button"
+                  class="tile"
+                  aria-describedby="tile-hint"
+                  disabled
+                />
+              ))}
             </div>
-          ))
-        }
+          ))}
+        </div>
+
+        <div class="how">
+          <p id="tile-hint">Click or tap a letter to change its color.</p>
+          <p class="keys-hint">
+            Type to add letters and <kbd>Backspace</kbd> to delete. Move with{" "}
+            <kbd>Tab</kbd> or the arrow keys, and press <kbd>Space</kbd> or{" "}
+            <kbd>Enter</kbd> on a letter to change its color.
+          </p>
+          <ul class="legend" aria-label="Colors">
+            <li>
+              <span class="swatch" data-state="absent"></span>Not in the word
+            </li>
+            <li>
+              <span class="swatch" data-state="present"></span>Wrong spot
+            </li>
+            <li>
+              <span class="swatch" data-state="correct"></span>Right spot
+            </li>
+          </ul>
+        </div>
+
+        <div id="keyboard" aria-label="On-screen keyboard" role="group">
+          {KEY_ROWS.map((letters, row) => (
+            <div class="key-row">
+              {[...letters].map((letter) => (
+                <button
+                  type="button"
+                  class="key pressable"
+                  data-key={letter}
+                  tabindex="-1"
+                >
+                  {letter}
+                </button>
+              ))}
+              {row === KEY_ROWS.length - 1 && (
+                <button
+                  type="button"
+                  class="key wide pressable"
+                  data-key="Backspace"
+                  tabindex="-1"
+                  aria-label="Delete letter"
+                >
+                  ⌫
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
       </div>
 
-      <div id="unavailable-container">
-        <label for="unavailable">Unavailable</label>
-        <input id="unavailable" name="unavailable" />
-      </div>
-
-      <hr />
-
-      <div id="keyboard">
-        <div class="row">
-          <div id="Q">Q</div>
-          <div id="W">W</div>
-          <div id="E">E</div>
-          <div id="R">R</div>
-          <div id="T">T</div>
-          <div id="Y">Y</div>
-          <div id="U">U</div>
-          <div id="I">I</div>
-          <div id="O">O</div>
-          <div id="P">P</div>
+      <section class="results" aria-labelledby="results-title">
+        <div class="results-card">
+          <div class="results-head">
+            <h2 id="results-title">Possible words</h2>
+            <p id="results-summary">Your possible words will show up here.</p>
+            <p id="copy-hint" class="hint" hidden>
+              Select to copy
+            </p>
+          </div>
+          <div class="results-scroll">
+            <ul id="results" role="list"></ul>
+            <button
+              type="button"
+              id="show-all"
+              class="button pressable"
+              hidden
+            ></button>
+          </div>
         </div>
-        <div class="row">
-          <div id="A">A</div>
-          <div id="S">S</div>
-          <div id="D">D</div>
-          <div id="F">F</div>
-          <div id="G">G</div>
-          <div id="H">H</div>
-          <div id="J">J</div>
-          <div id="K">K</div>
-          <div id="L">L</div>
-        </div>
-        <div class="row">
-          <div id="Z">Z</div>
-          <div id="X">X</div>
-          <div id="C">C</div>
-          <div id="V">V</div>
-          <div id="B">B</div>
-          <div id="N">N</div>
-          <div id="M">M</div>
-        </div>
-      </div>
+      </section>
+    </div>
 
-      <button id="find">Find</button>
-    </form>
+    <div id="announcer" class="visually-hidden" aria-live="polite"></div>
   </main>
 </Layout>
 
 <script>
-  import { findWordle } from "../wordle/wordle.ts";
   import {
-    guessesToConstraints,
+    findFromGuesses,
+    type TTile,
+    type TTileState,
+  } from "../wordle/wordle.ts";
+  import {
     readWordleScreenshot,
     ScreenshotError,
   } from "../wordle/screenshot.ts";
 
-  const keys = document.querySelectorAll<HTMLDivElement>(
-    "#keyboard > .row > div",
-  );
-  const inputs = document.querySelectorAll<HTMLInputElement>("#pattern input");
-
-  const inputMap = new Map<string, HTMLInputElement>();
-  const keyMap = new Map<string, HTMLDivElement>();
-
-  keys.forEach((key) => {
-    keyMap.set(key.id, key);
-  });
-
-  const unavailable = document.querySelector<HTMLInputElement>("#unavailable");
-
-  const updateKeyStatus = (key: string): void => {
-    const curr = keyMap.get(key);
-    if (!curr) return;
-    let status = "";
-    for (const input of inputMap.values()) {
-      if (input.value.includes(key)) {
-        status = input.className;
-        if (status === "right") break;
-      } else if ((input.dataset.alsoWrong ?? "").includes(key)) {
-        if (status !== "right") status = "wrong";
-      }
-    }
-    if (status === "" && unavailable?.value.toUpperCase().includes(key)) {
-      status = "unavailable";
-    }
-    curr.className = status;
+  const ROWS = 6;
+  const COLS = 5;
+  const RESULTS_PAGE = 120;
+  const STATES: TTileState[] = ["absent", "present", "correct"];
+  const STATE_NAMES: Record<TTileState, string> = {
+    absent: "not in the word",
+    present: "wrong spot",
+    correct: "right spot",
   };
 
-  const updateAlsoWrongDisplay = (input: HTMLInputElement): void => {
-    const div = input
-      .closest(".char-wrapper")
-      ?.querySelector<HTMLElement>(".also-wrong");
-    if (div) div.textContent = input.dataset.alsoWrong ?? "";
+  const element = <T extends HTMLElement>(selector: string): T => {
+    const el = document.querySelector<T>(selector);
+    if (!el) throw new Error(`Missing ${selector}`);
+    return el;
   };
 
-  const removeFromUnavailable = (letter: string): void => {
-    if (!unavailable) return;
-    const updated = unavailable.value.replace(letter.toUpperCase(), "");
-    if (updated === unavailable.value) return;
-    unavailable.value = updated;
-    unavailable.className = updated.length > 0 ? "unavailable" : "";
+  const app = element<HTMLElement>("#app");
+  const board = element<HTMLElement>("#board");
+  const keyboard = element<HTMLElement>("#keyboard");
+  const message = element<HTMLElement>("#message");
+  const announcer = element<HTMLElement>("#announcer");
+  const summary = element<HTMLElement>("#results-summary");
+  const copyHint = element<HTMLElement>("#copy-hint");
+  const results = element<HTMLUListElement>("#results");
+  const showAllButton = element<HTMLButtonElement>("#show-all");
+  const fileInput = element<HTMLInputElement>("#import-file");
+  const rowEls = [...board.querySelectorAll<HTMLElement>(".board-row")];
+  const tileEls = [...board.querySelectorAll<HTMLButtonElement>(".tile")];
+  const keyEls = [...keyboard.querySelectorAll<HTMLButtonElement>(".key")];
+
+  /** Every typed tile, in order: row r, column c is index r * COLS + c. */
+  let tiles: TTile[] = [];
+  let showAll = false;
+
+  // --- Announcements ---------------------------------------------------------
+
+  let announceTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Speaks a message through the page's one polite live region. */
+  const announce = (text: string, delay = 100): void => {
+    clearTimeout(announceTimer);
+    announceTimer = setTimeout(() => {
+      announcer.textContent = "";
+      // Clearing first lets the same message be announced twice in a row.
+      setTimeout(() => (announcer.textContent = text), 50);
+    }, delay);
   };
-
-  keys.forEach((key) => {
-    key.addEventListener("click", () => {
-      if (!unavailable) return;
-      if (key.className === "right" || key.className === "wrong") return;
-      const letter = key.id;
-      const current = unavailable.value;
-      if (current.includes(letter)) {
-        unavailable.value = current.replace(letter, "");
-      } else {
-        if (current.length >= 26) return;
-        unavailable.value = current + letter;
-      }
-      unavailable.className = unavailable.value.length > 0 ? "unavailable" : "";
-      keyMap.forEach((_, k) => updateKeyStatus(k));
-    });
-  });
-
-  inputs.forEach((input) => {
-    inputMap.set(input.id, input);
-    input.addEventListener("keydown", (e) => {
-      const key = e.key.toUpperCase();
-      const prevKey = input.value;
-      if (e.key === "ArrowLeft") {
-        e.preventDefault();
-        const prev = input
-          .closest(".char-wrapper")
-          ?.previousElementSibling?.querySelector("input");
-        if (prev instanceof HTMLInputElement) prev.focus();
-      } else if (e.key === "ArrowRight") {
-        e.preventDefault();
-        const next = input
-          .closest(".char-wrapper")
-          ?.nextElementSibling?.querySelector("input");
-        if (next instanceof HTMLInputElement) next.focus();
-      } else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
-        e.preventDefault();
-        if (input.className === "wrong" && prevKey.length > 1) {
-          const rightChar = prevKey[0]!;
-          input.value = rightChar;
-          input.className = "right";
-          input.dataset.alsoWrong = prevKey.slice(1);
-          updateAlsoWrongDisplay(input);
-          removeFromUnavailable(rightChar);
-          for (const ch of prevKey) updateKeyStatus(ch);
-        } else if (keyMap.has(prevKey) && prevKey.length === 1) {
-          const wasWrong = input.className === "wrong";
-          input.className = wasWrong ? "right" : "wrong";
-          if (!wasWrong) {
-            const alsoWrong = input.dataset.alsoWrong ?? "";
-            if (alsoWrong) {
-              input.value = prevKey + alsoWrong;
-              input.dataset.alsoWrong = "";
-              updateAlsoWrongDisplay(input);
-            }
-          }
-          removeFromUnavailable(prevKey);
-          updateKeyStatus(prevKey);
-        }
-      } else if (e.key === "Backspace") {
-        e.preventDefault();
-        const alsoWrong = input.dataset.alsoWrong ?? "";
-        if (alsoWrong.length > 0) {
-          const removed = alsoWrong.at(-1)!;
-          input.dataset.alsoWrong = alsoWrong.slice(0, -1);
-          updateAlsoWrongDisplay(input);
-          updateKeyStatus(removed);
-        } else if (input.className === "wrong" && input.value.length > 1) {
-          const removed = input.value.at(-1)!;
-          input.value = input.value.slice(0, -1);
-          updateKeyStatus(removed);
-        } else {
-          input.value = "";
-          input.className = "";
-          for (const ch of prevKey) updateKeyStatus(ch);
-        }
-      } else if (keyMap.has(key)) {
-        e.preventDefault();
-        if (input.className === "wrong") {
-          if (input.value.includes(key)) return;
-          input.value += key;
-          removeFromUnavailable(key);
-          updateKeyStatus(key);
-        } else if (input.className === "right") {
-          if (input.value === key) return;
-          const alsoWrong = input.dataset.alsoWrong ?? "";
-          if (alsoWrong.includes(key)) return;
-          input.dataset.alsoWrong = alsoWrong + key;
-          updateAlsoWrongDisplay(input);
-          removeFromUnavailable(key);
-          updateKeyStatus(key);
-        } else {
-          if (key === prevKey) return;
-          input.value = key;
-          input.className = "right";
-          removeFromUnavailable(key);
-          updateKeyStatus(key);
-          updateKeyStatus(prevKey);
-        }
-      }
-    });
-  });
-
-  document
-    .querySelectorAll<HTMLButtonElement>("#pattern .arrow")
-    .forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const input = btn
-          .closest(".char-wrapper")
-          ?.querySelector<HTMLInputElement>("input");
-        if (!input) return;
-        const val = input.value;
-        if (!val) return;
-        if (input.className === "wrong" && val.length > 1) {
-          const rightChar = val[0]!;
-          input.value = rightChar;
-          input.className = "right";
-          input.dataset.alsoWrong = val.slice(1);
-          updateAlsoWrongDisplay(input);
-          removeFromUnavailable(rightChar);
-          for (const ch of val) updateKeyStatus(ch);
-        } else if (keyMap.has(val) && val.length === 1) {
-          const wasWrong = input.className === "wrong";
-          input.className = wasWrong ? "right" : "wrong";
-          if (!wasWrong) {
-            const alsoWrong = input.dataset.alsoWrong ?? "";
-            if (alsoWrong) {
-              input.value = val + alsoWrong;
-              input.dataset.alsoWrong = "";
-              updateAlsoWrongDisplay(input);
-            }
-          }
-          removeFromUnavailable(val);
-          updateKeyStatus(val);
-        }
-      });
-    });
-
-  unavailable?.addEventListener("input", (_ev) => {
-    let value = unavailable.value.toUpperCase().replace(/[^A-Z]/g, "");
-    if (value.length > 26) return;
-    value = [...value]
-      .filter((letter) => {
-        const cls = keyMap.get(letter)?.className;
-        return cls !== "right" && cls !== "wrong";
-      })
-      .join("");
-    unavailable.value = value;
-    unavailable.className = value.length > 0 ? "unavailable" : "";
-    keyMap.forEach((_, key) => updateKeyStatus(key));
-  });
-
-  const results = document.getElementById("results");
-
-  const form = document.getElementById("wordle-form");
-  if (form instanceof HTMLFormElement) {
-    form.addEventListener("submit", (ev) => {
-      ev.preventDefault();
-      const active = document.activeElement as HTMLElement | null;
-      active?.blur();
-
-      let pattern = "";
-      const known: string[] = [];
-      for (const input of inputMap.values()) {
-        if (input.className === "right" && input.value) {
-          pattern += input.value.toLowerCase();
-          for (const ch of (input.dataset.alsoWrong ?? "").toLowerCase())
-            known.push(ch);
-        } else if (input.className === "wrong" && input.value) {
-          pattern += `(${input.value.toLowerCase()})`;
-          known.push(input.value.toLowerCase());
-        } else {
-          pattern += "*";
-        }
-      }
-
-      const words = findWordle({
-        pattern,
-        known: [...new Set(known)].join(""),
-        unavailable: unavailable?.value.toLowerCase() ?? "",
-      });
-
-      if (!results) return;
-      results.innerHTML = "";
-      for (const word of words) {
-        const el = document.createElement("div");
-        el.textContent = word.toUpperCase();
-        el.addEventListener("click", () => {
-          const text = word.toUpperCase();
-          if (navigator.clipboard) {
-            navigator.clipboard.writeText(text);
-          } else {
-            const ta = document.createElement("textarea");
-            ta.value = text;
-            ta.style.position = "fixed";
-            ta.style.opacity = "0";
-            document.body.appendChild(ta);
-            ta.select();
-            document["execCommand"]("copy");
-            document.body.removeChild(ta);
-          }
-          el.classList.add("copied");
-          setTimeout(() => el.classList.remove("copied"), 800);
-        });
-        results.appendChild(el);
-      }
-      active?.focus();
-    });
-  }
 
   const showMessage = (text: string): void => {
-    if (!results) return;
-    const el = document.createElement("p");
-    el.className = "message";
-    el.textContent = text;
-    results.replaceChildren(el);
+    message.textContent = text;
+    message.hidden = text === "";
   };
+
+  // --- Rendering -------------------------------------------------------------
+
+  const guesses = (): TTile[][] =>
+    Array.from({ length: Math.ceil(tiles.length / COLS) }, (_, r) =>
+      tiles.slice(r * COLS, r * COLS + COLS),
+    );
+
+  const wordButton = (word: string): HTMLLIElement => {
+    const item = document.createElement("li");
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "word pressable";
+    button.textContent = word.toUpperCase();
+    button.setAttribute("aria-describedby", "copy-hint");
+    item.append(button);
+    return item;
+  };
+
+  const renderResults = (): void => {
+    if (tiles.length === 0) {
+      summary.textContent = "Your possible words will show up here.";
+      summary.classList.remove("count");
+      copyHint.hidden = true;
+      results.replaceChildren();
+      showAllButton.hidden = true;
+      return;
+    }
+    const words = findFromGuesses(guesses());
+    const shown = showAll ? words : words.slice(0, RESULTS_PAGE);
+    summary.textContent = `${words.length} ${words.length === 1 ? "match" : "matches"}`;
+    summary.classList.add("count");
+    copyHint.textContent =
+      words.length === 0
+        ? "Check the colors of your letters."
+        : "Select to copy";
+    copyHint.hidden = false;
+    results.replaceChildren(...shown.map(wordButton));
+    showAllButton.hidden = shown.length === words.length;
+    showAllButton.textContent = `Show all ${words.length} words`;
+  };
+
+  const render = (): void => {
+    const focused = tileEls.indexOf(
+      document.activeElement as HTMLButtonElement,
+    );
+    const visibleRows = Math.min(ROWS, Math.floor(tiles.length / COLS) + 1);
+    rowEls.forEach((row, r) => (row.hidden = r >= visibleRows));
+
+    tileEls.forEach((el, i) => {
+      const tile = tiles[i];
+      el.textContent = tile?.letter ?? "";
+      el.dataset.state = tile?.state ?? "";
+      el.disabled = !tile;
+      el.classList.toggle("pressable", Boolean(tile));
+      el.classList.toggle("next", i === tiles.length);
+      el.setAttribute(
+        "aria-label",
+        tile ? `${tile.letter}, ${STATE_NAMES[tile.state]}` : "Empty",
+      );
+    });
+    // If the focused letter was just deleted, move to the one before it.
+    if (focused >= tiles.length) tileEls[tiles.length - 1]?.focus();
+
+    // Each key shows the best color its letter has had.
+    const best = new Map<string, TTileState>();
+    for (const { letter, state } of tiles) {
+      const previous = best.get(letter);
+      if (!previous || STATES.indexOf(state) > STATES.indexOf(previous)) {
+        best.set(letter, state);
+      }
+    }
+    for (const key of keyEls) {
+      const letter = key.dataset.key ?? "";
+      const state = best.get(letter);
+      key.dataset.state = state ?? "";
+      if (letter.length === 1) {
+        key.setAttribute(
+          "aria-label",
+          state ? `${letter}, ${STATE_NAMES[state]}` : letter,
+        );
+      }
+    }
+
+    renderResults();
+    if (import.meta.env.DEV) {
+      sessionStorage.setItem("wordle-finder", JSON.stringify(tiles));
+    }
+  };
+
+  /** Replays a short animation on an element. */
+  const play = (el: Element | undefined, name: string): void => {
+    if (!el) return;
+    el.classList.remove(name);
+    void (el as HTMLElement).offsetWidth;
+    el.classList.add(name);
+  };
+
+  /** Re-renders after the guesses change, and announces the new result count. */
+  const update = (): void => {
+    showAll = false;
+    render();
+    if (tiles.length > 0) announce(summary.textContent ?? "", 700);
+  };
+
+  // --- Editing ---------------------------------------------------------------
+
+  const typeLetter = (letter: string): void => {
+    if (tiles.length >= ROWS * COLS) {
+      announce("All six guesses are filled.");
+      return;
+    }
+    const col = tiles.length % COLS;
+    // A letter that was green in this spot before is green again.
+    const wasGreen = tiles.some(
+      (t, i) =>
+        i % COLS === col && t.letter === letter && t.state === "correct",
+    );
+    tiles.push({ letter, state: wasGreen ? "correct" : "absent" });
+    update();
+    play(tileEls[tiles.length - 1], "pop");
+  };
+
+  const deleteLetter = (): void => {
+    if (tiles.pop()) update();
+  };
+
+  board.addEventListener("click", (ev) => {
+    const el = (ev.target as Element).closest<HTMLButtonElement>(".tile");
+    const tile = el ? tiles[tileEls.indexOf(el)] : undefined;
+    if (!tile) return;
+    tile.state = STATES[(STATES.indexOf(tile.state) + 1) % STATES.length]!;
+    update();
+    play(el ?? undefined, "pop");
+    announce(`${tile.letter}, ${STATE_NAMES[tile.state]}`, 0);
+  });
+
+  keyboard.addEventListener("click", (ev) => {
+    const key = (ev.target as Element).closest<HTMLButtonElement>(".key");
+    if (key?.dataset.key === "Backspace") deleteLetter();
+    else if (key?.dataset.key) typeLetter(key.dataset.key);
+  });
+
+  // Typing works anywhere on the page, like in Wordle.
+  document.addEventListener("keydown", (ev) => {
+    if (ev.defaultPrevented || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    const target = ev.composedPath()[0];
+    if (target instanceof Element && target.matches(":read-write, select")) {
+      return;
+    }
+    if (/^[a-z]$/i.test(ev.key)) {
+      ev.preventDefault();
+      typeLetter(ev.key.toUpperCase());
+    } else if (ev.key === "Backspace") {
+      ev.preventDefault();
+      deleteLetter();
+    }
+  });
+
+  element<HTMLButtonElement>("#clear").addEventListener("click", () => {
+    tiles = [];
+    showMessage("");
+    update();
+    announce("Cleared.", 0);
+  });
+
+  // --- Arrow keys: move to the nearest control in that direction -------------
+
+  type TDirection = "left" | "right" | "up" | "down";
+  const DIRECTIONS: Record<string, TDirection> = {
+    ArrowLeft: "left",
+    ArrowRight: "right",
+    ArrowUp: "up",
+    ArrowDown: "down",
+  };
+
+  /**
+   * The nearest candidate in a direction, by on-screen position: ones in line
+   * with the current control first, then the closest by a weighted distance.
+   */
+  const nearest = (
+    current: HTMLElement,
+    candidates: HTMLElement[],
+    direction: TDirection,
+  ): HTMLElement | undefined => {
+    const from = current.getBoundingClientRect();
+    const horizontal = direction === "left" || direction === "right";
+    let aligned: { el: HTMLElement; gap: number; offset: number } | undefined;
+    let fallback: { el: HTMLElement; score: number } | undefined;
+    for (const el of candidates) {
+      if (el === current) continue;
+      const to = el.getBoundingClientRect();
+      const gap = {
+        left: from.left - to.right,
+        right: to.left - from.right,
+        up: from.top - to.bottom,
+        down: to.top - from.bottom,
+      }[direction];
+      if (gap < -2) continue;
+      const overlaps = horizontal
+        ? to.top < from.bottom && to.bottom > from.top
+        : to.left < from.right && to.right > from.left;
+      const offset = horizontal
+        ? Math.abs(to.top + to.height / 2 - (from.top + from.height / 2))
+        : Math.abs(to.left + to.width / 2 - (from.left + from.width / 2));
+      if (overlaps) {
+        if (
+          !aligned ||
+          gap < aligned.gap ||
+          (gap === aligned.gap && offset < aligned.offset)
+        ) {
+          aligned = { el, gap, offset };
+        }
+      } else if (!fallback || gap + 2 * offset < fallback.score) {
+        fallback = { el, score: gap + 2 * offset };
+      }
+    }
+    return aligned?.el ?? fallback?.el;
+  };
+
+  document.addEventListener("keydown", (ev) => {
+    const direction = DIRECTIONS[ev.key];
+    if (!direction || ev.defaultPrevented) return;
+    if (ev.ctrlKey || ev.metaKey || ev.altKey || ev.shiftKey) return;
+    // Nothing focused yet (or Safari, which doesn't focus clicked buttons):
+    // start from the last letter typed, or from the first button.
+    if (!document.activeElement || document.activeElement === document.body) {
+      const start = tileEls[tiles.length - 1] ?? element("#import");
+      ev.preventDefault();
+      start.focus();
+      start.scrollIntoView({ block: "nearest", inline: "nearest" });
+      return;
+    }
+    const current = ev.composedPath()[0];
+    const candidates = [
+      ...app.querySelectorAll<HTMLButtonElement>("button:enabled"),
+    ].filter((el) => el.checkVisibility());
+    if (!(current instanceof HTMLButtonElement)) return;
+    if (!candidates.includes(current)) return;
+    const next = nearest(current, candidates, direction);
+    // Nothing that way: let the browser scroll as usual.
+    if (!next) return;
+    ev.preventDefault();
+    next.focus();
+    next.scrollIntoView({ block: "nearest", inline: "nearest" });
+  });
+
+  // --- Results ---------------------------------------------------------------
+
+  const copy = async (text: string): Promise<void> => {
+    if (navigator.clipboard) {
+      await navigator.clipboard.writeText(text);
+      return;
+    }
+    const area = document.createElement("textarea");
+    area.value = text;
+    area.style.position = "fixed";
+    area.style.opacity = "0";
+    document.body.append(area);
+    area.select();
+    document["execCommand"]("copy");
+    area.remove();
+  };
+
+  results.addEventListener("click", async (ev) => {
+    const button = (ev.target as Element).closest<HTMLButtonElement>(".word");
+    if (!button) return;
+    const word = button.textContent ?? "";
+    try {
+      await copy(word);
+    } catch {
+      announce(`Couldn't copy ${word}.`, 0);
+      return;
+    }
+    button.dataset.copied = "";
+    play(button, "wiggle");
+    setTimeout(() => delete button.dataset.copied, 1200);
+    announce(`Copied ${word}.`, 0);
+  });
+
+  showAllButton.addEventListener("click", () => {
+    showAll = true;
+    renderResults();
+    // Carry on from the first word that was just revealed.
+    results.querySelectorAll("button")[RESULTS_PAGE]?.focus();
+  });
+
+  // --- Screenshot import -----------------------------------------------------
 
   const readImage = async (blob: Blob): Promise<ImageData> => {
     const bitmap = await createImageBitmap(blob);
@@ -366,9 +495,9 @@ const pattern = Array.from({ length: 5 }, (_, idx) => idx + 1);
 
   const importScreenshot = async (blob: Blob): Promise<void> => {
     showMessage("Reading screenshot…");
-    let guesses;
+    let rows: TTile[][];
     try {
-      guesses = readWordleScreenshot(await readImage(blob));
+      rows = readWordleScreenshot(await readImage(blob));
     } catch (error) {
       showMessage(
         error instanceof ScreenshotError
@@ -377,28 +506,20 @@ const pattern = Array.from({ length: 5 }, (_, idx) => idx + 1);
       );
       return;
     }
-
-    const { positions, unavailable: absent } = guessesToConstraints(guesses);
-    [...inputMap.values()].forEach((input, i) => {
-      const { right, wrong } = positions[i] ?? { right: "", wrong: "" };
-      input.value = right || wrong;
-      input.className = right ? "right" : wrong ? "wrong" : "";
-      input.dataset.alsoWrong = right ? wrong : "";
-      updateAlsoWrongDisplay(input);
-    });
-    if (unavailable) {
-      unavailable.value = absent;
-      unavailable.className = absent.length > 0 ? "unavailable" : "";
-    }
-    keyMap.forEach((_, key) => updateKeyStatus(key));
-    if (form instanceof HTMLFormElement) form.requestSubmit();
+    tiles = rows.flat().slice(0, ROWS * COLS);
+    showMessage("");
+    update();
+    const count = rows.length;
+    announce(
+      `Imported ${count} ${count === 1 ? "guess" : "guesses"}. ${summary.textContent}`,
+      0,
+    );
   };
 
-  const fileInput = document.querySelector<HTMLInputElement>("#import-file");
-  document.getElementById("import")?.addEventListener("click", () => {
-    fileInput?.click();
+  element<HTMLButtonElement>("#import").addEventListener("click", () => {
+    fileInput.click();
   });
-  fileInput?.addEventListener("change", () => {
+  fileInput.addEventListener("change", () => {
     const file = fileInput.files?.[0];
     fileInput.value = "";
     if (file) void importScreenshot(file);
@@ -413,379 +534,542 @@ const pattern = Array.from({ length: 5 }, (_, idx) => idx + 1);
     ev.preventDefault();
     void importScreenshot(image);
   });
-
-  const main = document.querySelector("main");
   document.addEventListener("dragover", (ev) => {
     if (!ev.dataTransfer?.types.includes("Files")) return;
     ev.preventDefault();
-    main?.classList.add("dropping");
+    app.classList.add("dropping");
   });
   document.addEventListener("dragleave", (ev) => {
-    if (ev.relatedTarget === null) main?.classList.remove("dropping");
+    if (ev.relatedTarget === null) app.classList.remove("dropping");
   });
   document.addEventListener("drop", (ev) => {
-    main?.classList.remove("dropping");
+    app.classList.remove("dropping");
     const image = imageFrom(ev.dataTransfer);
     if (!image) return;
     ev.preventDefault();
     void importScreenshot(image);
   });
 
+  // --- Start -----------------------------------------------------------------
+
   if (import.meta.env.DEV) {
-    const STATE_KEY = "wordle-finder";
-
-    const saveState = (): void => {
-      sessionStorage.setItem(
-        STATE_KEY,
-        JSON.stringify({
-          inputs: [...inputMap.entries()].map(([id, input]) => ({
-            id,
-            value: input.value,
-            className: input.className,
-            alsoWrong: input.dataset.alsoWrong ?? "",
-          })),
-          unavailable: unavailable?.value ?? "",
-        }),
+    try {
+      const saved: unknown = JSON.parse(
+        sessionStorage.getItem("wordle-finder") ?? "[]",
       );
-    };
-
-    // Restore on load
-    const raw = sessionStorage.getItem(STATE_KEY);
-    if (raw) {
-      try {
-        const state = JSON.parse(raw);
-        for (const { id, value, className, alsoWrong } of state.inputs) {
-          const input = inputMap.get(id);
-          if (!input) continue;
-          input.value = value;
-          input.className = className;
-          input.dataset.alsoWrong = alsoWrong;
-          updateAlsoWrongDisplay(input);
-        }
-        if (unavailable) {
-          unavailable.value = state.unavailable;
-          unavailable.className =
-            state.unavailable.length > 0 ? "unavailable" : "";
-        }
-        keyMap.forEach((_, key) => updateKeyStatus(key));
-      } catch {
-        // ignore corrupt state
-      }
+      if (Array.isArray(saved)) tiles = saved as TTile[];
+    } catch {
+      // Ignore corrupt state.
     }
-
-    // Save after any interaction via event delegation — existing handlers
-    // already run before these bubble, so state is always current when saved.
-    const wf = document.getElementById("wordle-form");
-    wf?.addEventListener("keydown", saveState);
-    wf?.addEventListener("click", saveState);
-    unavailable?.addEventListener("input", saveState);
   }
+  render();
 </script>
 
 <style>
-  main {
+  /* Shared tokens (--ink, --primary, --shadow, ...) and .pressable come from
+     the layout. */
+  #app {
+    --target: 24px;
+
+    font-size: max(1rem, 15px);
+    container: app / inline-size;
+
+    @media (pointer: coarse) {
+      --target: 44px;
+    }
+
+    &:global(.dropping) {
+      outline: 4px dashed var(--primary);
+      outline-offset: -12px;
+    }
+  }
+
+  .layout {
+    display: grid;
+    gap: 3rem;
+    max-inline-size: 68rem;
+    margin-inline: auto;
+    padding: 2rem max(1.25rem, env(safe-area-inset-right, 0px))
+      max(3rem, env(safe-area-inset-bottom, 0px))
+      max(1.25rem, env(safe-area-inset-left, 0px));
+  }
+
+  /* Results move into a second column once there is room for one. */
+  @container app (inline-size > 54rem) {
+    .layout {
+      grid-template-columns: minmax(0, 27rem) minmax(0, 1fr);
+      gap: 4rem;
+      padding-block: 1.5rem;
+      /* Keep the results card clear of the corner buttons (about 140px from
+         the right edge) when the side margins are too narrow for them. */
+      padding-inline: max(1.25rem, calc(140px - (100cqi - 68rem) / 2));
+    }
+  }
+
+  .play {
     display: flex;
     flex-direction: column;
-    padding: 10px;
-    padding-bottom: max(10px, env(safe-area-inset-bottom));
-    gap: var(--spacing-3);
-    width: 100%;
-    height: 100dvh;
-  }
-
-  #wordle-form {
-    display: contents;
-  }
-
-  main:global(.dropping) {
-    outline: 3px dashed var(--border-color);
-    outline-offset: -8px;
+    gap: 1.5rem;
+    min-inline-size: 0;
   }
 
   header {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: var(--spacing-2);
+    /* Leave room for the home and theme buttons in the top corner. */
+    padding-inline-end: 8rem;
 
     & > h1 {
-      margin: 0;
+      font-size: 2.1em;
+      font-weight: 800;
+      line-height: 1.25;
     }
   }
 
-  #import {
-    all: unset;
-    cursor: pointer;
-    font-weight: 900;
-    font-size: 0.85em;
-    padding: var(--spacing-1) var(--spacing-3);
-    border: 2px solid var(--border-color);
+  .tag {
+    display: inline-block;
+    padding: 0 0.4em;
+    border: 2px solid var(--ink);
+    border-radius: 10px;
+    background-color: var(--primary);
+    color: var(--on-primary);
+    box-shadow: 3px 3px 0 var(--shadow);
+  }
+
+  .hint,
+  .how {
+    font-size: 0.9em;
+    line-height: 1.6;
+    text-wrap: pretty;
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+
+    & + .hint {
+      margin-block-start: -0.5rem;
+    }
+  }
+
+  .message {
+    padding: 0.75rem 1rem;
+    border: 2px solid var(--ink);
+    border-radius: var(--radius);
+    background-color: var(--yellow);
+    color: var(--on-fill);
+  }
+
+  kbd {
+    /* Room on the right for the key's shadow before the next word. */
+    margin-inline-end: 0.2em;
+    padding: 0.05em 0.4em;
+    border: 1.5px solid var(--ink);
     border-radius: 5px;
-    background-color: var(--info-bg);
-    color: var(--info-color);
-    outline-style: solid;
-    outline-color: currentColor;
-    outline-width: 0px;
-    outline-offset: 0px;
+    background-color: var(--surface);
+    box-shadow: 1.5px 1.5px 0 var(--shadow);
+    font: inherit;
+    font-size: 0.85em;
+    font-weight: 700;
+    white-space: nowrap;
+  }
 
-    &:hover,
-    &:focus-visible {
-      outline-width: 2px;
-      outline-offset: 3px;
+  .button {
+    min-block-size: max(var(--target), 2.875rem);
+    padding: 0.4rem 1.25rem;
+    background-color: var(--surface);
+    font-weight: 800;
+
+    @media (hover: hover) {
+      &:hover {
+        background-color: var(--primary-soft);
+      }
+    }
+
+    &.primary {
+      background-color: var(--primary);
+      color: var(--on-primary);
     }
   }
+
+  /* --- Animations --- */
+
+  @keyframes pop {
+    40% {
+      scale: 1.14;
+    }
+  }
+
+  @keyframes wiggle {
+    25% {
+      rotate: -5deg;
+    }
+    75% {
+      rotate: 5deg;
+    }
+  }
+
+  :global(.pop) {
+    animation: pop 180ms ease-out;
+  }
+
+  :global(.wiggle) {
+    animation: wiggle 260ms ease-in-out;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :global(.pop),
+    :global(.wiggle) {
+      animation: none;
+    }
+  }
+
+  /* --- Guess grid --- */
+
+  #board {
+    --tile: var(--fit-tile, clamp(46px, 15cqi, 62px));
+    --gap: 10px;
+
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--gap);
+    min-block-size: var(--board-block, auto);
+    padding-block: 0.5rem;
+  }
+
+  .board-row {
+    display: flex;
+    gap: var(--gap);
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  .tile {
+    --radius: 10px;
+
+    position: relative;
+    inline-size: var(--tile);
+    block-size: var(--tile);
+    display: grid;
+    place-items: center;
+    padding: 0;
+    background-color: transparent;
+    font-size: calc(var(--tile) * 0.5);
+    font-weight: 800;
+    line-height: 1;
+
+    &:disabled {
+      border: 2px dashed color-mix(in srgb, var(--ink) 35%, transparent);
+      border-radius: var(--radius);
+    }
+
+    /* Where the next typed letter goes. */
+    &.next {
+      border-style: solid;
+      border-color: var(--primary);
+      background-color: var(--surface);
+    }
+  }
+
+  /* Colors, each with a corner mark so they don't rely on color alone. */
+  :is(.tile, .key, .swatch)[data-state="absent"] {
+    background-color: var(--muted);
+  }
+
+  :is(.tile, .key, .swatch)[data-state="present"] {
+    background-color: var(--yellow);
+    color: var(--on-fill);
+  }
+
+  :is(.tile, .key, .swatch)[data-state="correct"] {
+    background-color: var(--green);
+    color: var(--on-fill);
+  }
+
+  :is(.tile, .swatch):is(
+      [data-state="present"],
+      [data-state="correct"]
+    )::after {
+    position: absolute;
+    inset-block-start: 3px;
+    inset-inline-end: 5px;
+    font-size: max(10px, calc(var(--tile, 1rem) * 0.22));
+    line-height: 1;
+  }
+
+  :is(.tile, .swatch)[data-state="present"]::after {
+    content: "•" / "";
+  }
+
+  :is(.tile, .swatch)[data-state="correct"]::after {
+    content: "✓" / "";
+  }
+
+  .how {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.75rem;
+    text-align: center;
+  }
+
+  /* Keyboard tips are noise on touch-only devices. */
+  @media (hover: none) and (pointer: coarse) {
+    .keys-hint {
+      display: none;
+    }
+  }
+
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.5rem 1.25rem;
+    padding: 0;
+    list-style: none;
+
+    & > li {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+  }
+
+  .swatch {
+    --tile: 1.5rem;
+
+    position: relative;
+    inline-size: var(--tile);
+    block-size: var(--tile);
+    border: 2px solid var(--ink);
+    border-radius: 6px;
+  }
+
+  /* --- On-screen keyboard --- */
 
   #keyboard {
+    --lift: 3px;
+
     display: flex;
     flex-direction: column;
-    flex-wrap: nowrap;
-    align-items: center;
-    gap: var(--spacing-2);
-
-    & > .row {
-      display: flex;
-      gap: var(--spacing-2);
-      flex-wrap: nowrap;
-
-      @media (max-width: 475px) {
-        & > :global(div) {
-          height: 25px;
-          width: 25px;
-        }
-      }
-    }
+    gap: 10px;
   }
 
-  #pattern {
+  .key-row {
     display: flex;
-    gap: var(--spacing-2);
     justify-content: center;
-    align-items: center;
+    gap: 7px;
   }
 
-  #pattern,
-  #unavailable-container {
-    & > :global(input) {
-      &:global(:hover),
-      &:global(:focus) {
-        outline-width: 2px;
-        outline-offset: 5px;
-      }
+  .key {
+    --radius: 9px;
 
-      &:active {
-        transform: scale(0.9);
+    flex: 1 1 0;
+    min-inline-size: 0;
+    max-inline-size: 48px;
+    min-block-size: max(var(--target), var(--key-block, 54px));
+    padding: 0;
+    background-color: var(--surface);
+    font-weight: 800;
+
+    @media (hover: hover) {
+      &:not([data-state]):hover,
+      &[data-state=""]:hover {
+        background-color: var(--primary-soft);
       }
+    }
+
+    &.wide {
+      flex-grow: 1.5;
+      max-inline-size: 74px;
     }
   }
 
-  #pattern > :global(.char-wrapper) {
+  /* --- Results --- */
+
+  .results {
+    position: relative;
+    min-inline-size: 0;
+  }
+
+  /* The card never grows past its space: on phones a share of the screen, in
+     two columns the height of the guesses column. Only the words scroll. */
+  .results-card {
     display: flex;
     flex-direction: column;
-    align-items: center;
-    gap: var(--spacing-1);
+    gap: 0.75rem;
+    max-block-size: min(40rem, 78dvh);
+    padding: 1.75rem 1.75rem 1rem;
+    border: 2px solid var(--ink);
+    border-radius: 20px;
+    background-color: var(--surface);
+    box-shadow: 7px 7px 0 var(--shadow);
   }
 
-  #pattern :global(.also-wrong) {
-    font-size: 0.75em;
-    font-weight: 900;
-    line-height: 1;
-    padding: 1px 5px;
-    border-radius: 3px;
-    min-height: calc(1em + 2px);
-    background-color: transparent;
-    color: transparent;
-    text-align: center;
-
-    &:not(:empty) {
-      background-color: var(--warning-bg);
-      color: var(--warning-fg);
-    }
-  }
-
-  #pattern :global(.arrow) {
-    all: unset;
-    cursor: pointer;
-    font-size: 0.8em;
-    color: var(--fg);
-    line-height: 1;
-    padding: 1px 4px;
-    border-radius: 3px;
-    padding: 5px;
-    aspect-ratio: 1;
+  /* Heading, count and hint share a line, wrapping when there's no room. */
+  .results-head {
     display: flex;
-    justify-content: center;
+    flex-wrap: wrap;
     align-items: center;
+    gap: 0.25rem 0.75rem;
+    line-height: 1.3;
 
-    &:hover,
-    &:focus {
-      background-color: var(--highlight-bg);
-      color: var(--highlight-fg);
+    & > h2 {
+      font-size: 0.9em;
+      font-weight: 800;
+    }
+
+    & > .hint {
+      margin-inline-start: auto;
     }
   }
 
-  #unavailable-container {
-    width: 350px;
-    max-width: 100%;
+  /* The number of matches, as a pill that stands out. */
+  :global(#results-summary.count) {
+    padding: 0.15rem 0.65rem;
+    border-radius: 999px;
+    background-color: var(--primary);
+    color: var(--on-primary);
+    font-size: 0.9em;
+    font-weight: 800;
+  }
+
+  @container app (inline-size > 54rem) {
+    /* Fit the whole page to the screen's height: tiles and keys shrink with
+       it, but never below 40px; shorter screens scroll instead. --fixed is
+       the height of everything else in the column (header, buttons, hints,
+       gaps and the page's padding), measured at this width. Keys are 0.8 of
+       a tile but at least 40px, so the page is 6 tiles + 3 keys tall: the
+       tile is the largest size for which both cases fit. */
+    .play {
+      --fixed: 428px;
+      --fit-tile: clamp(
+        40px,
+        min(
+          calc((100dvh - var(--fixed)) / 8.4),
+          calc((100dvh - var(--fixed) - 120px) / 6)
+        ),
+        62px
+      );
+      --key-block: max(40px, calc(var(--fit-tile) * 0.8));
+      /* Room for all six rows from the start, so nothing moves while typing. */
+      --board-block: calc(6 * var(--fit-tile) + 40px + 1rem);
+
+      gap: 0.85rem;
+    }
+
+    #board {
+      --gap: 8px;
+    }
+
+    /* The tips go under the keyboard, so on short screens it's the tips that
+       scroll out of view, not the keyboard. */
+    .how {
+      order: 1;
+      gap: 0.5rem;
+    }
+
+    #keyboard {
+      gap: 8px;
+    }
+
+    /* The card is as tall as the guesses column, but no taller than the
+       screen, and stays in view if the page scrolls. */
+    .results {
+      position: sticky;
+      inset-block-start: 1.5rem;
+      max-block-size: calc(100dvh - 3rem);
+    }
+
+    .results-card {
+      position: absolute;
+      inset: 0;
+      max-block-size: none;
+    }
+  }
+
+  .results-scroll {
     display: flex;
     flex-direction: column;
-    gap: var(--spacing-2);
-    justify-content: center;
-    align-items: stretch;
-    margin-inline: auto;
+    align-items: flex-start;
+    gap: 1.25rem;
+    flex: 1 1 auto;
+    min-block-size: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    /* Room for the chips' shadows and the lift on hover and focus. */
+    margin-inline: -0.5rem;
+    padding: 0.5rem 0.5rem 1rem;
+    scrollbar-color: var(--ink) transparent;
+    scrollbar-gutter: stable;
 
-    & > label {
-      font-weight: 900;
-      text-align: center;
-    }
-
-    & > #unavailable {
-      width: 100%;
-    }
-  }
-
-  .row > :global(div),
-  #pattern :global(input),
-  #unavailable {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    font-weight: 900;
-    font-size: 1.25em;
-    height: 50px;
-    width: 50px;
-    border: 2px solid var(--border-color);
-    border-radius: 5px;
-    outline-style: solid;
-    outline-color: var(--fg-3);
-    outline-width: 0px;
-    outline-offset: 0px;
-    text-align: center;
-    background-color: var(--bg);
-    color: var(--fg);
-
-    &.right {
-      background-color: var(--success-bg);
-      color: var(--success-fg);
-    }
-
-    &.wrong {
-      background-color: var(--warning-bg);
-      color: var(--warning-fg);
-    }
-
-    &.unavailable {
-      background-color: var(--error-bg);
-      color: var(--error-fg);
-    }
-
-    &:global(:hover),
-    &:global(:focus) {
-      outline-width: 2px;
-      outline-offset: 5px;
-    }
-
-    &:active {
-      transform: scale(0.9);
-    }
-  }
-
-  .row > :global(div) {
-    background-color: var(--success-light-bg);
-    cursor: pointer;
-  }
-
-  @keyframes tooltip-up {
-    0% {
-      translate: -50% 0;
-    }
-    100% {
-      translate: -50% -5px;
+    &:not(:has(li, #show-all:not([hidden]))) {
+      display: none;
     }
   }
 
   #results {
+    --lift: 3px;
+
     display: flex;
     flex-wrap: wrap;
-    gap: var(--spacing-2);
-    justify-content: center;
-    align-items: center;
-    align-content: center;
-    flex: 1;
-    overflow: auto;
+    gap: 0.875rem 0.75rem;
+    padding: 0;
+    list-style: none;
 
-    & > :global(.message) {
-      margin: 0;
-      font-weight: 700;
-      text-align: center;
-      max-width: 350px;
-    }
-
-    & > :global(div) {
-      font-weight: 900;
-      font-size: 1em;
-      padding: var(--spacing-1) var(--spacing-2);
-      border: 2px solid var(--border-color);
-      border-radius: 5px;
-      background-color: var(--success-bg);
-      color: var(--success-fg);
-      letter-spacing: 0.1em;
-      cursor: pointer;
-      position: relative;
-      outline-style: solid;
-      outline-color: currentColor;
-      outline-width: 0px;
-      outline-offset: 0px;
-
-      &:hover {
-        outline-width: 2px;
-        outline-offset: 5px;
-      }
-
-      &:global(.copied)::before {
-        content: "Copied!";
-        position: absolute;
-        bottom: calc(100% + 5px);
-        left: 50%;
-        translate: -50% 0;
-        font-size: 0.72em;
-        font-weight: 900;
-        white-space: nowrap;
-        background-color: var(--success-light-bg);
-        color: var(--fg);
-        padding: 3px 6px;
-        border: 1px solid var(--border-color);
-        border-radius: 4px;
-        pointer-events: none;
-        animation: tooltip-up 0.2s ease-out forwards;
-      }
+    &:empty {
+      display: none;
     }
   }
 
-  #find {
-    all: unset;
-    box-sizing: border-box;
-    background-color: var(--error-bg);
-    text-align: center;
-    font-weight: 900;
-    width: 350px;
-    height: 50px;
-    max-width: 100%;
-    margin-inline: auto;
-    color: var(--error-color);
-    border: 2px solid currentColor;
-    padding: var(--spacing-2);
-    border-radius: 5px;
-    text-transform: uppercase;
-    cursor: pointer;
-    outline-style: solid;
-    outline-color: currentColor;
-    outline-width: 0px;
-    outline-offset: 0px;
+  #results :global(.word) {
+    --radius: 10px;
 
-    &:global(:hover),
-    &:global(:focus) {
-      outline-width: 2px;
-      outline-offset: 5px;
+    position: relative;
+    min-block-size: max(var(--target), 2.5rem);
+    padding: 0.3rem 0.85rem;
+    background-color: var(--primary-soft);
+    font-weight: 800;
+    letter-spacing: 0.08em;
+
+    @media (hover: hover) {
+      &:hover {
+        background-color: var(--primary);
+        color: var(--on-primary);
+      }
     }
+
+    &[data-copied] {
+      background-color: var(--green);
+      color: var(--on-fill);
+    }
+
+    /* Shown on the chip itself, so the scroll area can't clip it. */
+    &[data-copied]::after {
+      content: "Copied!";
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      border-radius: inherit;
+      background-color: var(--green);
+      color: var(--on-fill);
+      font-size: 0.8em;
+      letter-spacing: normal;
+      white-space: nowrap;
+      pointer-events: none;
+    }
+  }
+
+  .visually-hidden {
+    position: absolute;
+    clip-path: inset(50%);
+    overflow: hidden;
+    inline-size: 1px;
+    block-size: 1px;
+    margin: -1px;
+    white-space: nowrap;
   }
 </style>

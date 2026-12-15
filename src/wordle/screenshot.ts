@@ -5,26 +5,14 @@
  * screenshot's own on-screen keyboard, whose QWERTY layout is fixed, so the
  * keyboard doubles as a labelled alphabet in the right font and scale.
  */
+import type { TTile, TTileState } from "./wordle.js";
 import { WORDLE_WORDS } from "./word-list.js";
-
-export type TTileState = "absent" | "present" | "correct";
-
-export type TGuess = {
-  word: string;
-  states: TTileState[];
-};
 
 /** RGBA pixels, as in `ImageData`. */
 export type TImage = {
   width: number;
   height: number;
   data: ArrayLike<number>;
-};
-
-export type TConstraints = {
-  /** Per position: the confirmed letter (if any) and letters known not to be there. */
-  positions: { right: string; wrong: string }[];
-  unavailable: string;
 };
 
 export class ScreenshotError extends Error {}
@@ -396,8 +384,8 @@ const readWord = (costs: number[][]): string => {
   return bestCost <= cost(raw) * 1.5 ? best : raw;
 };
 
-/** Reads the submitted guesses from a Wordle screenshot, top to bottom. */
-export const readWordleScreenshot = (image: TImage): TGuess[] => {
+/** Reads the submitted guesses from a Wordle screenshot: one row of tiles per guess, top to bottom. */
+export const readWordleScreenshot = (image: TImage): TTile[][] => {
   const components = findComponents(image, classifyPixels(image));
 
   const grid = findGrid(components);
@@ -423,44 +411,10 @@ export const readWordleScreenshot = (image: TImage): TGuess[] => {
       if (!glyph) throw new ScreenshotError("Couldn't read a letter in the grid.");
       return templates.map((template) => glyphDistance(glyph, template));
     });
-    return {
-      word: readWord(costs),
-      states: row.map((tile) => STATE_BY_CLASS[tile.cls]!),
-    };
+    const word = readWord(costs).toUpperCase();
+    return row.map((tile, i) => ({
+      letter: word[i]!,
+      state: STATE_BY_CLASS[tile.cls]!,
+    }));
   });
-};
-
-/** Turns guesses into what the finder form holds: per-position letters and unavailable letters. */
-export const guessesToConstraints = (guesses: TGuess[]): TConstraints => {
-  const right: string[] = Array.from({ length: 5 }, () => "");
-  const wrong = Array.from({ length: 5 }, () => new Set<string>());
-  const inWord = new Set<string>();
-
-  for (const { word, states } of guesses) {
-    states.forEach((state, i) => {
-      const letter = word[i]!.toUpperCase();
-      if (state === "correct") right[i] = letter;
-      if (state === "present") wrong[i]!.add(letter);
-      if (state !== "absent") inWord.add(letter);
-    });
-  }
-
-  const unavailable = new Set<string>();
-  for (const { word, states } of guesses) {
-    states.forEach((state, i) => {
-      if (state !== "absent") return;
-      const letter = word[i]!.toUpperCase();
-      // A grey copy of a letter that is in the word means only "not here".
-      if (inWord.has(letter)) wrong[i]!.add(letter);
-      else unavailable.add(letter);
-    });
-  }
-
-  return {
-    positions: right.map((letter, i) => ({
-      right: letter,
-      wrong: [...wrong[i]!].filter((ch) => ch !== letter).join(""),
-    })),
-    unavailable: [...unavailable].join(""),
-  };
 };
