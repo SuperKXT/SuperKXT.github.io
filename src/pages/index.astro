@@ -12,8 +12,11 @@ const playground = [
   { href: "/wordle", label: "Wordle Finder" },
   { href: "/menu", label: "Menu" },
   { href: "/canal-control", label: "Canal Control" },
-  { href: "/v2", label: "Site v2" },
-  { href: "/v1", label: "Site v1" },
+];
+
+const earlierVersions = [
+  { href: "/v2", label: "v2" },
+  { href: "/v1", label: "v1" },
 ];
 ---
 
@@ -57,6 +60,18 @@ const playground = [
           }
         </ul>
       </nav>
+
+      <p class="earlier">
+        Earlier versions of this site:{" "}
+        {
+          earlierVersions.map(({ href, label }, i) => (
+            <>
+              {i > 0 && <span aria-hidden="true"> · </span>}
+              <a href={href}>{label}</a>
+            </>
+          ))
+        }
+      </p>
     </div>
   </main>
 </Layout>
@@ -189,6 +204,28 @@ const playground = [
       &:hover {
         background-color: var(--primary);
         color: var(--on-primary);
+      }
+    }
+  }
+
+  /* A quiet line for the old versions of the site. */
+  .earlier {
+    margin-block-start: 1rem;
+    font-size: 0.9em;
+    opacity: 0.8;
+
+    & a {
+      padding-inline: 0.15em;
+      border-radius: 4px;
+      font-weight: 700;
+      text-decoration: underline;
+      text-decoration-thickness: 2px;
+      text-underline-offset: 0.2em;
+
+      @media (hover: hover) {
+        &:hover {
+          color: var(--primary);
+        }
       }
     }
   }
