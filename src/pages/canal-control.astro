@@ -945,6 +945,8 @@ const cells = Array.from({ length: SIZE * SIZE }, (_, i) => i);
     position: relative;
     display: grid;
     min-inline-size: 0;
+    /* The swap badge sizes itself from the tile. */
+    container-type: inline-size;
     padding: 0;
     border: 0;
     background: none;
@@ -1083,16 +1085,18 @@ const cells = Array.from({ length: SIZE * SIZE }, (_, i) => i);
         }
         &::before {
           content: "−40";
-          inset: 4px 4px auto auto;
-          z-index: 2;
-          padding: 0 0.3em;
-          border: 2px solid var(--ink);
-          border-radius: 6px;
+          /* Inside the focus ring, even when it breathes in, and above it;
+             sized from the tile so it still fits on a phone. */
+          inset: max(6.5px, 14cqi) max(6.5px, 14cqi) auto auto;
+          z-index: 4;
+          padding: 0 0.25em;
+          border: max(1.5px, 3cqi) solid var(--ink);
+          border-radius: max(3px, 9cqi);
           background-color: var(--yellow);
           color: var(--on-fill);
-          font-size: 0.7em;
+          font-size: min(0.7em, 21cqi);
           font-weight: 800;
-          line-height: 1.4;
+          line-height: 1.3;
           opacity: 1;
           scale: 1;
         }
@@ -1300,14 +1304,19 @@ const cells = Array.from({ length: SIZE * SIZE }, (_, i) => i);
     }
   }
 
-  .tank-word {
-    color: var(--water);
-  }
+  /* The tank and drain named in the intro, as chips in their tiles' colors:
+     colored text alone is too faint on the card. */
+  .tank-word,
   .drain-word {
     padding: 0 0.25em;
     border-radius: 4px;
-    background-color: var(--green);
     color: var(--on-fill);
+  }
+  .tank-word {
+    background-color: var(--water);
+  }
+  .drain-word {
+    background-color: var(--green);
   }
 
   details {
