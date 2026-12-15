@@ -489,12 +489,12 @@
 	
 	@font-face {
 		font-family: Aldo;
-		src: url('aldotheapache.ttf');
+		src: url('aldotheapache.woff2');
 	}
 	
 	@font-face {
 		font-family: urdu;
-		src: url('Nafees.ttf');
+		src: url('Nafees.woff2');
 	}
 	
 	#nav.navFixed {

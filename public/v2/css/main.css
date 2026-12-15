@@ -1122,46 +1122,26 @@ FONTS
 */
 
 @font-face {
-	font-family: aldo;
-	src: url('../fonts/aldotheapache.ttf');
-}
-
-@font-face {
-	font-family: mehr;
-	src: url('../fonts/mehr.ttf');
-}
-
-@font-face {
 	font-family: saira-light;
-	src: url('../fonts/saira_lt.ttf');
+	src: url('../fonts/saira_lt.woff2');
 }
 
 @font-face {
 	font-family: saira;
-	src: url('../fonts/saira_rg.ttf');
+	src: url('../fonts/saira_rg.woff2');
 }
 
 @font-face {
 	font-family: built;
-	src: url('../fonts/built_titling_rg.otf');
+	src: url('../fonts/built_titling_rg.woff2');
 }
 
 @font-face {
 	font-family: built-bold;
-	src: url('../fonts/built_titling.otf');
-}
-
-@font-face {
-	font-family: built-light;
-	src: url('../fonts/built_titling_lt.otf');
-}
-
-@font-face {
-	font-family: built-extra-light;
-	src: url('../fonts/built_titling_el.otf');
+	src: url('../fonts/built_titling.woff2');
 }
 
 @font-face {
 	font-family: built-semi-bold;
-	src: url('../fonts/built_titling_sb.otf');
+	src: url('../fonts/built_titling_sb.woff2');
 }

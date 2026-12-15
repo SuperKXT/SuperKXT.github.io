@@ -1,0 +1,619 @@
+---
+import Layout from "../layouts/Layout.astro";
+import { MAX_LEAVES, MIN_LEAVES } from "../binary-tree/tree.ts";
+
+const START = 12;
+---
+
+<Layout
+  title="Balanced Binary Tree"
+  description="Draw a balanced binary tree with any number of leaves, as a picture or as ASCII art."
+>
+  <main id="tree-app" class="brutal">
+    <div class="wrap">
+      <header>
+        <h1>Balanced <span class="tag">Binary Tree</span></h1>
+        <p class="lede">
+          Pick how many leaves the tree has. Every branch splits its leaves as
+          evenly as it can, so the two sides of any node never differ by more
+          than one.
+        </p>
+      </header>
+
+      <div class="panel">
+        <div class="leaves">
+          <label for="leaves">Leaves</label>
+          <div class="stepper">
+            <button
+              type="button"
+              class="step pressable"
+              data-step="-1"
+              aria-label="One fewer leaf"
+            >
+              −
+            </button>
+            <input
+              id="leaves"
+              type="number"
+              inputmode="numeric"
+              min={MIN_LEAVES}
+              max={MAX_LEAVES}
+              value={START}
+            />
+            <button
+              type="button"
+              class="step pressable"
+              data-step="1"
+              aria-label="One more leaf"
+            >
+              +
+            </button>
+          </div>
+          <input
+            id="leaves-range"
+            type="range"
+            min={MIN_LEAVES}
+            max={MAX_LEAVES}
+            value={START}
+            aria-label="Leaves"
+          />
+        </div>
+
+        <div class="actions">
+          <button
+            type="button"
+            id="play"
+            class="button primary pressable"
+            aria-pressed="false"
+          >
+            Grow
+          </button>
+          <fieldset class="view">
+            <legend class="visually-hidden">Show the tree as</legend>
+            <label class="pressable">
+              <input type="radio" name="view" value="drawing" checked />
+              Drawing
+            </label>
+            <label class="pressable">
+              <input type="radio" name="view" value="ascii" />
+              ASCII
+            </label>
+          </fieldset>
+          <button type="button" id="copy" class="button pressable">
+            Copy ASCII
+          </button>
+        </div>
+      </div>
+
+      <dl class="stats">
+        <div><dt>Leaves</dt><dd id="stat-leaves"></dd></div>
+        <div><dt>Depth</dt><dd id="stat-depth"></dd></div>
+        <div><dt>Nodes</dt><dd id="stat-nodes"></dd></div>
+      </dl>
+
+      <figure class="stage">
+        <svg id="drawing" role="img" aria-labelledby="drawing-label">
+          <title id="drawing-label"></title>
+          <g class="tree"></g>
+        </svg>
+        <div class="ascii-fit" hidden>
+          <pre id="ascii" aria-label="The tree in ASCII"></pre>
+        </div>
+      </figure>
+
+      <p class="credit">
+        Started as a{" "}
+        <a
+          href="https://github.com/SuperKXT/code-challenges/tree/main/rendezvous-with-cassidoo/271"
+          >Rendezvous with Cassidoo challenge</a
+        >.
+      </p>
+    </div>
+
+    <p id="status" class="visually-hidden" role="status"></p>
+  </main>
+</Layout>
+
+<script>
+  import {
+    asciiTree,
+    clampLeaves,
+    layoutTree,
+    treeDepth,
+  } from "../binary-tree/tree.ts";
+
+  const GROW_TO = 64;
+  const GROW_EVERY_MS = 450;
+  /* Above this many leaves, nodes are too small to draw: edges only. */
+  const DOTS_UP_TO = 64;
+  const SVG = "http://www.w3.org/2000/svg";
+
+  const $ = <T extends Element>(selector: string) => {
+    const element = document.querySelector<T>(selector);
+    if (!element) throw new Error(`Missing ${selector}`);
+    return element;
+  };
+
+  const input = $<HTMLInputElement>("#leaves");
+  const range = $<HTMLInputElement>("#leaves-range");
+  const play = $<HTMLButtonElement>("#play");
+  const copy = $<HTMLButtonElement>("#copy");
+  const drawing = $<SVGSVGElement>("#drawing");
+  const drawingLabel = $<SVGTitleElement>("#drawing-label");
+  const group = $<SVGGElement>("#drawing .tree");
+  const asciiFit = $<HTMLDivElement>(".ascii-fit");
+  const ascii = $<HTMLPreElement>("#ascii");
+  const status = $<HTMLParagraphElement>("#status");
+  const stats = {
+    leaves: $<HTMLElement>("#stat-leaves"),
+    depth: $<HTMLElement>("#stat-depth"),
+    nodes: $<HTMLElement>("#stat-nodes"),
+  };
+
+  type TView = "drawing" | "ascii";
+  let leaves = 12;
+  let view: TView = "drawing";
+  let growTimer: number | undefined;
+
+  const svgElement = <K extends keyof SVGElementTagNameMap>(
+    tag: K,
+    attributes: Record<string, string | number>,
+  ) => {
+    const element = document.createElementNS(SVG, tag);
+    for (const [name, value] of Object.entries(attributes)) {
+      element.setAttribute(name, String(value));
+    }
+    return element;
+  };
+
+  const drawTree = () => {
+    const nodes = layoutTree(leaves);
+    const depth = treeDepth(leaves);
+    const width = Math.max(1, leaves - 1);
+    // Keep wide trees from turning into a flat line: deeper trees get taller
+    // levels as they widen.
+    const levelGap = depth ? Math.max(1, (width * 0.5) / depth) : 1;
+    const pad = 0.6;
+
+    const boxWidth = width + pad * 2;
+    const boxHeight = depth * levelGap + pad * 2;
+    drawing.setAttribute("viewBox", `${-pad} ${-pad} ${boxWidth} ${boxHeight}`);
+    // Size the box to the tree, so small screens don't letterbox it.
+    drawing.style.aspectRatio = `${boxWidth} / ${boxHeight}`;
+
+    drawing.classList.toggle("edges-only", leaves > DOTS_UP_TO);
+    const edges = svgElement("g", { class: "edges" });
+    const dots = svgElement("g", { class: "dots" });
+    for (const node of nodes) {
+      const y = node.y * levelGap;
+      if (node.parent) {
+        edges.append(
+          svgElement("line", {
+            x1: node.parent.x,
+            y1: node.parent.y * levelGap,
+            x2: node.x,
+            y2: y,
+          }),
+        );
+      }
+      if (leaves <= DOTS_UP_TO) {
+        const dot = svgElement("circle", {
+          cx: node.x,
+          cy: y,
+          r: node.leaves === 1 ? 0.26 : 0.3,
+          class: node.leaves === 1 ? "leaf" : "branch",
+        });
+        const title = svgElement("title", {});
+        title.textContent =
+          node.leaves === 1 ? "A leaf" : `${node.leaves} leaves below`;
+        dot.append(title);
+        dots.append(dot);
+      }
+    }
+    group.replaceChildren(edges, dots);
+    drawingLabel.textContent = `A balanced binary tree with ${leaves} ${
+      leaves === 1 ? "leaf" : "leaves"
+    } and depth ${depth}.`;
+  };
+
+  const render = () => {
+    const depth = treeDepth(leaves);
+    input.value = String(leaves);
+    range.value = String(leaves);
+    stats.leaves.textContent = String(leaves);
+    stats.depth.textContent = String(depth);
+    stats.nodes.textContent = String(2 * leaves - 1);
+
+    const text = asciiTree(leaves);
+    ascii.textContent = text;
+    ascii.style.setProperty("--cols", String(Math.max(2, 2 ** depth)));
+
+    drawing.toggleAttribute("hidden", view !== "drawing");
+    asciiFit.hidden = view !== "ascii";
+    if (view === "drawing") drawTree();
+
+    const url = new URL(location.href);
+    url.searchParams.set("leaves", String(leaves));
+    if (view === "ascii") url.searchParams.set("view", "ascii");
+    else url.searchParams.delete("view");
+    history.replaceState(null, "", url);
+  };
+
+  const setLeaves = (value: number) => {
+    leaves = clampLeaves(value);
+    render();
+  };
+
+  const stopGrowing = () => {
+    if (growTimer === undefined) return;
+    clearInterval(growTimer);
+    growTimer = undefined;
+    play.setAttribute("aria-pressed", "false");
+    play.textContent = "Grow";
+  };
+
+  const startGrowing = () => {
+    if (leaves >= GROW_TO) setLeaves(1);
+    play.setAttribute("aria-pressed", "true");
+    play.textContent = "Stop";
+    growTimer = window.setInterval(() => {
+      setLeaves(leaves >= GROW_TO ? 1 : leaves + 1);
+    }, GROW_EVERY_MS);
+  };
+
+  // The number box only commits whole, in-range numbers; leaving it tidies
+  // whatever was typed.
+  input.addEventListener("input", () => {
+    stopGrowing();
+    if (input.value === "") return;
+    const value = Number(input.value);
+    if (Number.isFinite(value)) setLeaves(value);
+  });
+  input.addEventListener("change", () => setLeaves(Number(input.value)));
+  range.addEventListener("input", () => {
+    stopGrowing();
+    setLeaves(Number(range.value));
+  });
+
+  for (const button of document.querySelectorAll<HTMLButtonElement>(".step")) {
+    button.addEventListener("click", () => {
+      stopGrowing();
+      setLeaves(leaves + Number(button.dataset["step"]));
+    });
+  }
+
+  play.addEventListener("click", () => {
+    if (growTimer === undefined) startGrowing();
+    else stopGrowing();
+  });
+
+  for (const radio of document.querySelectorAll<HTMLInputElement>(
+    'input[name="view"]',
+  )) {
+    radio.addEventListener("change", () => {
+      view = radio.value === "ascii" ? "ascii" : "drawing";
+      render();
+    });
+  }
+
+  copy.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(asciiTree(leaves));
+      status.textContent = "";
+      status.textContent = "Copied the ASCII tree.";
+      copy.textContent = "Copied!";
+    } catch {
+      copy.textContent = "Couldn't copy";
+    }
+    setTimeout(() => (copy.textContent = "Copy ASCII"), 1500);
+  });
+
+  // Restore a shared link's tree.
+  const params = new URLSearchParams(location.search);
+  if (params.get("view") === "ascii") {
+    view = "ascii";
+    const radio = document.querySelector<HTMLInputElement>(
+      'input[name="view"][value="ascii"]',
+    );
+    if (radio) radio.checked = true;
+  }
+  const fromUrl = Number(params.get("leaves"));
+  setLeaves(params.has("leaves") && fromUrl ? fromUrl : leaves);
+</script>
+
+<style>
+  /* Shared tokens (--ink, --primary, --shadow, ...) and .pressable come from
+     the layout. */
+  #tree-app {
+    --target: 24px;
+
+    font-size: max(1rem, 15px);
+
+    @media (pointer: coarse) {
+      --target: 44px;
+    }
+  }
+
+  .wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+    max-inline-size: 64rem;
+    margin-inline: auto;
+    padding: 1.5rem max(1.25rem, env(safe-area-inset-right, 0px))
+      max(3rem, env(safe-area-inset-bottom, 0px))
+      max(1.25rem, env(safe-area-inset-left, 0px));
+  }
+
+  header {
+    /* Leave room for the home and theme buttons in the top corner. */
+    padding-inline-end: 7rem;
+
+    & > h1 {
+      font-size: 2.1em;
+      font-weight: 800;
+      line-height: 1.25;
+    }
+  }
+
+  .tag {
+    display: inline-block;
+    padding: 0 0.4em;
+    border: 2px solid var(--ink);
+    border-radius: 10px;
+    background-color: var(--primary);
+    color: var(--on-primary);
+    box-shadow: 3px 3px 0 var(--shadow);
+  }
+
+  .lede {
+    max-inline-size: 42rem;
+    margin-block-start: 0.75rem;
+    line-height: 1.6;
+    text-wrap: pretty;
+  }
+
+  /* --- Controls --- */
+
+  .panel {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    justify-content: space-between;
+    gap: 1.25rem 2rem;
+    padding: 1.25rem;
+    border: 2px solid var(--ink);
+    border-radius: var(--radius);
+    background-color: var(--surface);
+    box-shadow: var(--lift) var(--lift) 0 var(--shadow);
+  }
+
+  .leaves {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    gap: 0.75rem 1rem;
+    flex: 1 1 20rem;
+
+    & > label {
+      font-weight: 800;
+    }
+
+    & > input[type="range"] {
+      grid-column: 1 / -1;
+      inline-size: 100%;
+      min-block-size: var(--target);
+      accent-color: var(--primary);
+      cursor: pointer;
+    }
+  }
+
+  .stepper {
+    display: flex;
+    gap: 0.6rem;
+    justify-self: start;
+
+    & > input {
+      inline-size: 5ch;
+      padding: 0.35rem 0.25rem;
+      border: 2px solid var(--ink);
+      border-radius: 10px;
+      background-color: var(--paper);
+      font-size: 1.15em;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      text-align: center;
+      appearance: textfield;
+
+      &::-webkit-inner-spin-button,
+      &::-webkit-outer-spin-button {
+        appearance: none;
+      }
+    }
+  }
+
+  .step {
+    inline-size: max(var(--target), 2.5rem);
+    background-color: var(--primary-soft);
+    font-size: 1.3em;
+    font-weight: 800;
+    line-height: 1;
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1rem;
+    padding: 0 4px 4px 0;
+  }
+
+  .button {
+    min-block-size: max(var(--target), 2.875rem);
+    padding: 0.4rem 1.25rem;
+    background-color: var(--surface);
+    font-weight: 800;
+
+    @media (hover: hover) {
+      &:hover {
+        background-color: var(--primary-soft);
+      }
+    }
+
+    &.primary {
+      min-inline-size: 6.5rem;
+      background-color: var(--primary);
+      color: var(--on-primary);
+    }
+  }
+
+  /* Two radios that look like one split button. */
+  .view {
+    display: flex;
+    gap: 0.5rem;
+    padding: 0;
+    border: 0;
+
+    & > label {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      min-block-size: max(var(--target), 2.875rem);
+      padding: 0.4rem 1rem;
+      background-color: var(--surface);
+      font-weight: 800;
+
+      &:has(:checked) {
+        background-color: var(--ink);
+        color: var(--paper);
+      }
+
+      &:has(:focus-visible) {
+        border-color: var(--ring);
+        box-shadow: calc(var(--lift) + 2px) calc(var(--lift) + 2px) 0
+          var(--ring);
+        translate: -2px -2px;
+      }
+
+      & > input {
+        position: absolute;
+        opacity: 0;
+        pointer-events: none;
+      }
+    }
+  }
+
+  /* --- Stats --- */
+
+  .stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+
+    & > div {
+      display: flex;
+      align-items: baseline;
+      gap: 0.5rem;
+      padding: 0.3rem 0.85rem;
+      border: 2px solid var(--ink);
+      border-radius: 999px;
+      background-color: var(--surface);
+    }
+
+    & dt {
+      font-size: 0.8em;
+      font-weight: 800;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      opacity: 0.75;
+    }
+
+    & dd {
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+  }
+
+  /* --- The tree --- */
+
+  .stage {
+    display: grid;
+    padding: 1.5rem;
+    border: 2px solid var(--ink);
+    border-radius: var(--radius);
+    background-color: var(--surface);
+    box-shadow: var(--lift) var(--lift) 0 var(--shadow);
+  }
+
+  #drawing {
+    inline-size: 100%;
+    block-size: auto;
+    min-block-size: 10rem;
+    max-block-size: clamp(14rem, 62dvh, 38rem);
+    /* A hard offset shadow, like the cards. On the svg, not a group inside
+       it, so the offset is in pixels rather than the drawing's units. */
+    filter: drop-shadow(2px 2px 0 color-mix(in srgb, var(--shadow) 40%, transparent));
+
+    &.edges-only {
+      filter: none;
+    }
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+
+  .tree :global(line) {
+    stroke: var(--ink);
+    stroke-width: 2.5px;
+    stroke-linecap: round;
+    vector-effect: non-scaling-stroke;
+  }
+
+  .tree :global(circle) {
+    stroke: var(--ink);
+    stroke-width: 2px;
+    vector-effect: non-scaling-stroke;
+  }
+  .tree :global(.branch) {
+    fill: var(--primary);
+  }
+  .tree :global(.leaf) {
+    fill: var(--yellow);
+  }
+
+  /* Size the characters so the widest row fits the card; --cols is the
+     tree's width in characters. */
+  .ascii-fit {
+    container-type: inline-size;
+    max-block-size: clamp(14rem, 58dvh, 38rem);
+    overflow: auto;
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  #ascii {
+    inline-size: fit-content;
+    margin-inline: auto;
+    font-family:
+      ui-monospace, Menlo, Consolas, "Liberation Mono", "DejaVu Sans Mono",
+      monospace;
+    font-size: clamp(3px, calc(100cqi / (var(--cols) * 0.61)), 2rem);
+    font-weight: 700;
+    line-height: 1.15;
+  }
+
+  .credit {
+    font-size: 0.9em;
+    opacity: 0.8;
+
+    & a {
+      font-weight: 700;
+      text-decoration-thickness: 2px;
+      text-underline-offset: 0.2em;
+    }
+  }
+</style>

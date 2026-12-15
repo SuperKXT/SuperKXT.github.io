@@ -1,0 +1,363 @@
+---
+/* The site's logo: an S of three slabs over the name. It builds itself as
+   the page opens: a diamond opens and turns onto the diagonal, the S wipes
+   in over it, then the name rises. It lifts under the pointer like the
+   site's buttons; a click takes it apart in reverse and builds it again. */
+
+const name =
+  "M56 623H0v-32h21v12h14v-16L1 561v-41h55v31H36v-11H22v13l34 26v44zm31 0H66v-86l16-17h45v103h-22v-34H87v34zm18-53v-30H87v30h18zm51 53h-21v-86l16-17h45v103h-21v-34h-19v34zm19-53v-30h-19v30h19zm29-50h44l16 17v71l-14 15h-46V520zm39 83v-63h-18v63h18zm128-37v57h-22v-38h-22v38h-21V520h21v46h2l20-46h21l-19 46h20zm31-4h18v-42h22v103h-22v-41h-18v41h-21V520h21v42zm70 61h-21v-86l16-17h45v103h-21v-34h-19v34zm19-53v-30h-19v30h19zm71 9v-59h20v103h-21l-21-59v59h-20V520h21l21 59z";
+---
+
+<button type="button" class="logo" aria-label="Replay the logo animation">
+  <svg viewBox="0 0 600 650" aria-hidden="true">
+    <defs>
+      <!-- The S's outline, so the hover gleam stays on it. -->
+      <clipPath id="logo-s">
+        <path d="M144 0l317 217 26-172-66-45z" />
+        <path d="M291 238L103 94l15 94 36 52 85 59 255 177-15-94-14-94-37-52-85-59L89 0l14 94z" />
+        <path d="M438 476L121 260 96 432l65 44z" />
+        <path d="M144 0l159 108-32 19L89 0zM438 476L280 368l31-19 183 127z" />
+      </clipPath>
+    </defs>
+    <path class="connectors f4" d="M144 0l159 108-32 19L89 0zM438 476L280 368l31-19 183 127z" />
+    <g class="slab bottom">
+      <path class="f4" d="M438 476L121 260 96 432l65 44z" />
+      <path class="f2" d="M300 476l-134-91-50 60 45 31zM166 385l51-60-96-65-12 86z" />
+      <path class="f1" d="M217 325l-51 60 134 91h138L280 368z" />
+      <path class="f3" d="M166 385l-57-39-13 86 20 13z" />
+    </g>
+    <!-- Hidden under the middle slab once it wipes in. -->
+    <g class="diamond">
+      <path class="diamond-back f4" d="M412 283l67 99-98-33-139-48-71-107-20-29-48-71 97 33 139 47h1l54 80z" />
+      <g class="diamond-fore">
+        <path class="f1" d="M291 238L103 94l48 71 20 29 71 107z" />
+        <path class="f2" d="M103 94l188 144 49-64h-1l-139-47z" />
+        <path class="f3" d="M340 174l-49 64 188 144-67-99-18-29-54-80z" />
+        <path class="f2" d="M479 382L291 238l-49 63 139 48z" />
+      </g>
+    </g>
+    <g class="slab middle">
+      <path class="f4" d="M291 238L103 94l15 94 36 52 85 59 255 177-15-94-14-94-37-52-85-59L89 0l14 94z" />
+      <path class="f3" d="M343 177l-52 61 188 144-14-94-37-52z" />
+      <path class="f2" d="M494 476l-15-94-188-144-52 61z" />
+      <path class="f1" d="M239 299l52-61L103 94l15 94 36 52z" />
+      <path class="f2" d="M343 177L89 0l14 94 188 144z" />
+    </g>
+    <g class="slab top">
+      <path class="f4" d="M144 0l317 217 26-172-66-45z" />
+      <path class="f2" d="M283 0l133 91 51-60-46-31zM416 91l-50 60 95 66 13-86z" />
+      <path class="f1" d="M366 151l50-60L283 0H144l159 108z" />
+      <path class="f3" d="M416 91l58 40 13-86-20-14z" />
+    </g>
+    <g clip-path="url(#logo-s)">
+      <rect class="gleam" x="-260" y="-150" width="110" height="800" />
+    </g>
+    <path class="name" d={name} />
+  </svg>
+</button>
+
+<script>
+  /** How long taking the logo apart takes, matching the CSS below. */
+  const LEAVE_MS = 720;
+  /** A beat with nothing showing before the logo builds again. */
+  const PAUSE_MS = 400;
+  /** How long building the logo takes, matching the CSS below. */
+  const BUILD_MS = 1850;
+
+  const logo = document.querySelector<HTMLButtonElement>(".logo");
+  const still = matchMedia("(prefers-reduced-motion: reduce)");
+  let busy = false;
+
+  logo?.addEventListener("click", () => {
+    if (still.matches || busy) return;
+    busy = true;
+    logo.classList.add("leaving");
+    setTimeout(() => {
+      logo.classList.remove("leaving");
+      // A fresh copy of the drawing restarts every entrance animation.
+      const svg = logo.querySelector("svg");
+      if (svg) svg.replaceWith(svg.cloneNode(true));
+      // Hold the gleam back until there's a logo for it to cross.
+      logo.classList.add("building");
+      setTimeout(() => {
+        logo.classList.remove("building");
+        busy = false;
+      }, BUILD_MS);
+    }, LEAVE_MS + PAUSE_MS);
+  });
+</script>
+
+<style>
+  .logo {
+    /* A neutral, so it doesn't compete with the logo's purples. */
+    --logo-shadow: var(--muted);
+    --settle: cubic-bezier(0.2, 0.9, 0.3, 1.25);
+    --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+    display: block;
+    inline-size: min(240px, 60vw);
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius);
+    background: none;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+
+    & svg {
+      display: block;
+      inline-size: 100%;
+      block-size: auto;
+      overflow: visible;
+    }
+
+    & :is(.slab, .diamond, .diamond-back, .connectors, .name) {
+      transform-box: fill-box;
+      transform-origin: center;
+    }
+
+  }
+
+  /* The finished logo, in one palette for both themes so the shading keeps
+     its depth; only the name lightens in the dark theme. The animations
+     below only say where things come from, so with reduced motion the logo
+     simply appears finished. */
+  .f4 {
+    fill: #541890;
+  }
+  .f1 {
+    fill: #7a1fd1;
+  }
+  .f2 {
+    fill: #9956ee;
+  }
+  .f3 {
+    fill: #b187f5;
+  }
+  .name {
+    fill: var(--primary);
+  }
+
+  /* A band of light, parked off the S until hover sweeps it across. */
+  .gleam {
+    fill: white;
+    opacity: 0.55;
+    transform-box: fill-box;
+    transform-origin: center;
+    rotate: 34deg;
+    translate: -120px 0;
+  }
+
+  /* About 1.8s in all: the diamond opens upright and turns onto the
+     diagonal, the middle slab wipes in over it, the connectors stretch out,
+     the top and bottom slabs wipe in from either side, and the name rises. */
+  .diamond {
+    animation: turn 380ms var(--settle) 300ms both;
+  }
+  .diamond-back {
+    animation: wipe-circle 200ms var(--ease) both;
+  }
+  .diamond-fore {
+    animation: fade 180ms ease-out 140ms both;
+  }
+  .slab.middle {
+    animation: wipe-circle 400ms var(--ease) 650ms both;
+  }
+  .connectors {
+    animation: grow-y 260ms var(--ease) 950ms both;
+  }
+  .slab.top {
+    animation: wipe-right 380ms var(--ease) 1100ms both;
+  }
+  .slab.bottom {
+    animation: wipe-left 380ms var(--ease) 1100ms both;
+  }
+  .name {
+    animation: rise 500ms var(--settle) 1350ms both;
+  }
+
+  /* Under the pointer, or in focus, the logo lifts onto a hard ink shadow
+     and sinks into it when pressed, like the site's buttons. It moves as one
+     piece, so the seams between its shapes never open. */
+  .logo {
+    &:focus-visible {
+      outline: none;
+
+      @media (forced-colors: active) {
+        outline: 3px solid CanvasText;
+        outline-offset: 6px;
+      }
+    }
+
+    & svg {
+      transition:
+        translate 160ms var(--settle),
+        filter 160ms ease-out;
+    }
+
+    &:focus-visible svg {
+      translate: -4px -4px;
+      filter: drop-shadow(7px 7px 0 var(--logo-shadow));
+    }
+    @media (hover: hover) {
+      &:hover svg {
+        translate: -4px -4px;
+        filter: drop-shadow(7px 7px 0 var(--logo-shadow));
+      }
+      &:not(.leaving, .building):hover .gleam {
+        animation: gleam 800ms cubic-bezier(0.45, 0.05, 0.55, 0.95);
+      }
+    }
+    &:not(.leaving, .building):focus-visible .gleam {
+      animation: gleam 800ms cubic-bezier(0.45, 0.05, 0.55, 0.95);
+    }
+
+    &:active svg {
+      translate: 2px 2px;
+      filter: drop-shadow(1px 1px 0 var(--logo-shadow));
+      transition-duration: 40ms;
+    }
+  }
+
+  /* A click takes the logo apart: the build backwards, at double speed,
+     ending on a closed diamond where the build starts. These need their own
+     keyframes: reusing the build's names wouldn't restart the animations. */
+  .leaving {
+    & .name {
+      animation: sink 200ms ease-in both;
+    }
+    & .slab.top {
+      animation: unwipe-right 230ms ease-in 60ms both;
+    }
+    & .slab.bottom {
+      animation: unwipe-left 230ms ease-in 60ms both;
+    }
+    & .connectors {
+      animation: shrink-y 150ms ease-in 150ms both;
+    }
+    & .slab.middle {
+      animation: unwipe-circle 230ms ease-in 220ms both;
+    }
+    & .diamond {
+      animation: unturn 200ms ease-in 430ms both;
+    }
+    & .diamond-fore {
+      animation: fade-out 100ms ease-in 560ms both;
+    }
+    & .diamond-back {
+      animation: unwipe-circle 110ms ease-in 610ms both;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .logo,
+    .logo * {
+      animation: none !important;
+      transition: none !important;
+      translate: none !important;
+      rotate: none !important;
+      scale: none !important;
+    }
+  }
+
+  @keyframes turn {
+    from {
+      rotate: 52.486deg;
+    }
+  }
+  @keyframes wipe-circle {
+    from {
+      clip-path: circle(0%);
+    }
+    to {
+      clip-path: circle(75%);
+    }
+  }
+  @keyframes wipe-right {
+    from {
+      clip-path: inset(0 100% 0 0);
+    }
+    to {
+      clip-path: inset(0);
+    }
+  }
+  @keyframes wipe-left {
+    from {
+      clip-path: inset(0 0 0 100%);
+    }
+    to {
+      clip-path: inset(0);
+    }
+  }
+  @keyframes grow-y {
+    from {
+      transform: scaleY(0);
+    }
+  }
+  @keyframes rise {
+    from {
+      transform: translateY(40px);
+      opacity: 0;
+    }
+  }
+  /* The path runs well past the S at both ends, so the easing's slow start
+     and finish happen off it and the band crosses at speed. */
+  @keyframes gleam {
+    from {
+      translate: -260px 0;
+    }
+    to {
+      translate: 1000px 0;
+    }
+  }
+  @keyframes fade {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes sink {
+    to {
+      transform: translateY(40px);
+      opacity: 0;
+    }
+  }
+  @keyframes unwipe-right {
+    from {
+      clip-path: inset(0);
+    }
+    to {
+      clip-path: inset(0 100% 0 0);
+    }
+  }
+  @keyframes unwipe-left {
+    from {
+      clip-path: inset(0);
+    }
+    to {
+      clip-path: inset(0 0 0 100%);
+    }
+  }
+  @keyframes shrink-y {
+    to {
+      transform: scaleY(0);
+    }
+  }
+  @keyframes unwipe-circle {
+    from {
+      clip-path: circle(75%);
+    }
+    to {
+      clip-path: circle(0%);
+    }
+  }
+  @keyframes unturn {
+    to {
+      rotate: 52.486deg;
+    }
+  }
+  @keyframes fade-out {
+    to {
+      opacity: 0;
+    }
+  }
+</style>

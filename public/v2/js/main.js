@@ -104,6 +104,10 @@ function skillItemCheck() {
 // Checks to see if the given element is in viewport.
 function isInViewport(el) {
 
+	// Hidden images (e.g. in closed details) have an empty box at the top of the
+	// page; without this they would all load as soon as the page opens.
+	if (!el.getClientRects().length) return false;
+
 	var rect = el.getBoundingClientRect();
 
 	return (

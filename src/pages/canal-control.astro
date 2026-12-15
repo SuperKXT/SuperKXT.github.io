@@ -1,0 +1,1643 @@
+---
+import Layout from "../layouts/Layout.astro";
+import { QUEUE_LENGTH, SIZE } from "../canal-control/game.ts";
+
+const cells = Array.from({ length: SIZE * SIZE }, (_, i) => i);
+---
+
+<Layout
+  title="Canal Control"
+  description="A pipe-laying puzzle game: build a canal from the tank to the drain before the water catches up."
+>
+  <main id="canal" class="brutal">
+    <div class="wrap">
+      <header>
+        <h1>
+          Canal <span class="tag">Control</span>
+        </h1>
+      </header>
+
+      <div class="game">
+        <section class="status" aria-label="Game status">
+          <dl class="hud">
+            <div>
+              <dt>Level</dt>
+              <dd id="level">1</dd>
+            </div>
+            <div>
+              <dt>Score</dt>
+              <dd id="score">0</dd>
+            </div>
+            <div>
+              <dt>To go</dt>
+              <dd id="needed">5</dd>
+            </div>
+          </dl>
+          <div class="meter">
+            <p>
+              Next wave in <strong id="wave-seconds">50</strong>s
+            </p>
+            <div class="bar">
+              <div id="wave-fill"></div>
+            </div>
+          </div>
+        </section>
+
+        <div class="board-wrap">
+          <div id="board" role="group" aria-label="Board, 10 by 10 tiles" inert>
+            {cells.map((i) => (
+              <button
+                type="button"
+                class="cell"
+                data-index={i}
+                tabindex={i === 0 ? 0 : -1}
+              >
+                <span class="art-slot" />
+                <svg class="ghost" viewBox="0 0 100 100" aria-hidden="true" />
+              </button>
+            ))}
+          </div>
+
+          <section id="intro" class="overlay" aria-labelledby="intro-title">
+            <div class="card">
+              <h2 id="intro-title">Build the canal. Beat the water.</h2>
+              <p>
+                Lead the water from the <strong class="tank-word">tank</strong>{" "}
+                to the <strong class="drain-word">drain</strong>. Every wave, it
+                moves one tile further, and it has to pass through enough pipes
+                before it gets there.
+              </p>
+              <details>
+                <summary>How to play</summary>
+                <ul>
+                  <li>
+                    Click or tap a tile to place the next piece. Placing one over a dry
+                    pipe swaps it, at a cost of 40 points.
+                  </li>
+                  <li>
+                    Each pipe the water runs through scores 50. Running it
+                    through both halves of a cross scores 100 more.
+                  </li>
+                  <li>
+                    The edges wrap: water that leaves one side comes back on the
+                    other.
+                  </li>
+                  <li>
+                    Keys: arrows to move, <kbd>Enter</kbd> to place a piece,
+                    <kbd>Space</kbd> to speed the waves up and back down,
+                    <kbd>P</kbd> to pause.
+                  </li>
+                </ul>
+              </details>
+              <button
+                type="button"
+                class="button primary pressable"
+                data-action="new"
+              >
+                Start
+              </button>
+              <div class="scores-block" hidden>
+                <h3>Best scores</h3>
+                <ol class="scores"></ol>
+              </div>
+            </div>
+          </section>
+
+          <section
+            id="paused"
+            class="overlay"
+            aria-labelledby="paused-title"
+            hidden
+          >
+            <div class="card">
+              <h2 id="paused-title">Paused</h2>
+              <button
+                type="button"
+                class="button primary pressable"
+                data-action="resume"
+              >
+                Resume
+              </button>
+            </div>
+          </section>
+
+          <section
+            id="cleared"
+            class="overlay"
+            aria-labelledby="cleared-title"
+            hidden
+          >
+            <div class="card">
+              <h2 id="cleared-title"></h2>
+              <p id="cleared-text"></p>
+              <button
+                type="button"
+                class="button primary pressable"
+                data-action="next"
+              >
+                Next level
+              </button>
+            </div>
+          </section>
+
+          <section
+            id="over"
+            class="overlay"
+            aria-labelledby="over-title"
+            hidden
+          >
+            <div class="card">
+              <h2 id="over-title">Game over</h2>
+              <p id="over-text"></p>
+              <form id="save-score" hidden>
+                <label for="player">New best! Your name</label>
+                <div class="save-row">
+                  <input
+                    id="player"
+                    name="player"
+                    maxlength="16"
+                    autocomplete="nickname"
+                    required
+                  />
+                  <button type="submit" class="button pressable">
+                    Save
+                  </button>
+                </div>
+              </form>
+              <button
+                type="button"
+                class="button primary pressable"
+                data-action="new"
+              >
+                Play again
+              </button>
+              <div class="scores-block" hidden>
+                <h3>Best scores</h3>
+                <ol class="scores"></ol>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <section class="tray" aria-labelledby="queue-title">
+          <h2 id="queue-title">Next</h2>
+          <ol id="queue">
+            {Array.from({ length: QUEUE_LENGTH }, () => (
+              <li />
+            ))}
+          </ol>
+          <div class="controls">
+            <button
+              type="button"
+              id="speed"
+              class="button pressable"
+              aria-pressed="false"
+              aria-keyshortcuts="Space"
+            >
+              Speed up
+            </button>
+            <button
+              type="button"
+              id="pause"
+              class="button pressable"
+              aria-keyshortcuts="P"
+            >
+              Pause
+            </button>
+            <button
+              type="button"
+              id="sound"
+              class="button pressable"
+              aria-pressed="true"
+            >
+              Sound on
+            </button>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <p id="announcer" class="visually-hidden" role="status"></p>
+  </main>
+</Layout>
+
+<script>
+  import {
+    CanalGame,
+    SIZE,
+    neighbor,
+    pointOf,
+    type TEvent,
+    type TSide,
+  } from "../canal-control/game.ts";
+  import {
+    cellName,
+    cellSvg,
+    pieceName,
+    pieceShapes,
+    pieceSvg,
+    waterPaths,
+  } from "../canal-control/art.ts";
+  import { CanalSound } from "../canal-control/sound.ts";
+
+  const SCORES_KEY = "canal-control:scores";
+  const NAME_KEY = "canal-control:name";
+  const MUTED_KEY = "canal-control:muted";
+  const MAX_SCORES = 5;
+  /** How long the water takes to run through a tile, in each speed. */
+  const FILL_MS = 450;
+  const FAST_FILL_MS = 150;
+  /** Seconds before a wave when the tank starts to wobble and tick. */
+  const WARN_SECONDS = 3;
+
+  const $ = <T extends Element>(selector: string) => {
+    const element = document.querySelector<T>(selector);
+    if (!element) throw new Error(`Missing ${selector}`);
+    return element;
+  };
+
+  const board = $<HTMLDivElement>("#board");
+  const cells = [...board.querySelectorAll<HTMLButtonElement>(".cell")];
+  const queue = $<HTMLOListElement>("#queue");
+  const queueItems = [...queue.querySelectorAll<HTMLLIElement>("li")];
+  const ghosts = [...board.querySelectorAll<SVGSVGElement>(".ghost")];
+  const announcer = $<HTMLParagraphElement>("#announcer");
+  const hud = {
+    level: $<HTMLElement>("#level"),
+    score: $<HTMLElement>("#score"),
+    needed: $<HTMLElement>("#needed"),
+    seconds: $<HTMLElement>("#wave-seconds"),
+    fill: $<HTMLElement>("#wave-fill"),
+  };
+  const overlays = {
+    intro: $<HTMLElement>("#intro"),
+    paused: $<HTMLElement>("#paused"),
+    cleared: $<HTMLElement>("#cleared"),
+    over: $<HTMLElement>("#over"),
+  };
+  type TOverlay = keyof typeof overlays;
+  const speedButton = $<HTMLButtonElement>("#speed");
+  const pauseButton = $<HTMLButtonElement>("#pause");
+  const soundButton = $<HTMLButtonElement>("#sound");
+  const saveForm = $<HTMLFormElement>("#save-score");
+  const playerInput = $<HTMLInputElement>("#player");
+
+  const game = new CanalGame();
+  const sound = new CanalSound(localStorage.getItem(MUTED_KEY) === "1");
+  let active = 0;
+  let paused = false;
+  let lastFrame = 0;
+  let frame = 0;
+  let shownScore = 0;
+  let lastTick = 0;
+  /** The tiles the water has run through this level, in order. */
+  let route: number[] = [];
+
+  // --- Effects -----------------------------------------------------------------
+
+  /** Restarts a CSS animation by re-adding its class. */
+  const replay = (element: Element | null | undefined, name: string) => {
+    if (!element) return;
+    element.classList.remove(name);
+    void (element as HTMLElement).offsetWidth;
+    element.classList.add(name);
+  };
+
+  /** A one-off effect inside a tile, removed when its animation ends. */
+  const burst = (index: number, name: string) => {
+    const span = document.createElement("span");
+    span.className = `fx ${name}`;
+    span.setAttribute("aria-hidden", "true");
+    span.addEventListener("animationend", () => span.remove());
+    cells[index]?.append(span);
+  };
+
+  // --- Drawing ---------------------------------------------------------------
+
+  const announce = (text: string) => {
+    announcer.textContent = text;
+  };
+
+  const cellLabel = (index: number) => {
+    const [x, y] = pointOf(index);
+    const cell = game.grid[index];
+    return `Row ${y + 1}, column ${x + 1}: ${cell ? cellName(cell) : "empty"}`;
+  };
+
+  /** Updates a tile's state and label; `redraw` also replaces its drawing. */
+  const renderCell = (index: number, redraw = true) => {
+    const cell = game.grid[index];
+    const button = cells[index];
+    if (!cell || !button) return;
+    if (redraw) {
+      const slot = button.querySelector(".art-slot");
+      if (slot) slot.innerHTML = cellSvg(cell);
+      delete button.dataset["spill"];
+      button.classList.remove("drained", "celebrate");
+      button.querySelectorAll(".fx").forEach((fx) => fx.remove());
+    }
+    button.dataset["state"] =
+      cell.kind === "pipe"
+        ? cell.filled.some(Boolean)
+          ? "wet"
+          : "pipe"
+        : cell.kind;
+    button.setAttribute("aria-label", cellLabel(index));
+  };
+
+  const renderQueue = () => {
+    game.queue.forEach((piece, i) => {
+      const item = queueItems[i];
+      if (!item) return;
+      item.innerHTML = pieceSvg(piece);
+      item.setAttribute(
+        "aria-label",
+        i === 0 ? `Next: ${pieceName(piece)}` : pieceName(piece),
+      );
+    });
+    // Each tile draws the preview itself: page styles don't reach into the
+    // copy a shared <use> would make.
+    const next = game.queue[0];
+    if (next) {
+      const shapes = pieceShapes(next);
+      for (const ghost of ghosts) ghost.innerHTML = shapes;
+    }
+  };
+
+  const renderHud = () => {
+    hud.level.textContent = String(game.level);
+    if (game.score !== shownScore) {
+      // Bump the score when it changes during play, not when it resets.
+      if (shownScore >= 0) replay(hud.score, "bump");
+      shownScore = game.score;
+      hud.score.textContent = String(game.score);
+    }
+    hud.needed.textContent = String(game.remaining);
+    hud.needed.parentElement?.classList.toggle("done", game.remaining === 0);
+    hud.seconds.textContent = String(game.secondsToWave);
+    hud.fill.style.scale = `${Math.max(0, game.waveLeft) / game.rules.waveMs} 1`;
+
+    const playing = game.phase === "playing";
+    board.classList.toggle(
+      "soon",
+      playing && !paused && !game.fast && game.secondsToWave <= WARN_SECONDS,
+    );
+    speedButton.disabled = !playing || paused;
+    speedButton.setAttribute("aria-pressed", String(game.fast));
+    speedButton.textContent = game.fast ? "Normal speed" : "Speed up";
+    pauseButton.disabled = !playing;
+    pauseButton.textContent = paused ? "Resume" : "Pause";
+    soundButton.setAttribute("aria-pressed", String(!sound.muted));
+    soundButton.textContent = sound.muted ? "Sound off" : "Sound on";
+  };
+
+  const renderAll = () => {
+    game.grid.forEach((_, i) => renderCell(i));
+    renderQueue();
+    shownScore = -1;
+    renderHud();
+  };
+
+  /** Shows one overlay, or none, and keeps the board out of reach under it. */
+  const showOverlay = (name: TOverlay | undefined) => {
+    for (const [key, overlay] of Object.entries(overlays)) {
+      overlay.hidden = key !== name;
+    }
+    board.inert = name !== undefined;
+    if (name) {
+      const form = overlays[name].querySelector("form");
+      const target =
+        form && !form.hidden
+          ? form.querySelector("input")
+          : overlays[name].querySelector<HTMLElement>(".primary");
+      target?.focus();
+    } else {
+      cells[active]?.focus();
+    }
+  };
+
+  /** Runs water through a channel of a tile, along `sides` if given. */
+  const runWater = (index: number, channel: number, sides?: [TSide, TSide]) => {
+    const button = cells[index];
+    if (!button) return;
+    const paths = button.querySelectorAll<SVGPathElement>(
+      `.art-slot [data-channel="${channel}"]`,
+    );
+    const ds = sides ? waterPaths(...sides) : [];
+    paths.forEach((path, i) => {
+      const d = ds[i];
+      if (d) path.setAttribute("d", d);
+      path.style.setProperty(
+        "--fill-ms",
+        `${game.fast ? FAST_FILL_MS : FILL_MS}ms`,
+      );
+      path.classList.add("running");
+    });
+  };
+
+  // --- Scores ----------------------------------------------------------------
+
+  type TScore = { name: string; score: number; level: number };
+
+  const loadScores = (): TScore[] => {
+    try {
+      const saved: unknown = JSON.parse(
+        localStorage.getItem(SCORES_KEY) ?? "[]",
+      );
+      return Array.isArray(saved)
+        ? (saved as TScore[]).slice(0, MAX_SCORES)
+        : [];
+    } catch {
+      return [];
+    }
+  };
+
+  const renderScores = () => {
+    const scores = loadScores();
+    for (const list of document.querySelectorAll<HTMLOListElement>(".scores")) {
+      list.replaceChildren(
+        ...scores.map(({ name, score, level }) => {
+          const item = document.createElement("li");
+          const who = document.createElement("span");
+          who.textContent = name;
+          const what = document.createElement("span");
+          what.textContent = `${score} · level ${level}`;
+          item.append(who, what);
+          return item;
+        }),
+      );
+      const block = list.closest<HTMLElement>(".scores-block");
+      if (block) block.hidden = scores.length === 0;
+    }
+  };
+
+  const qualifies = (score: number) => {
+    const scores = loadScores();
+    return (
+      score > 0 &&
+      (scores.length < MAX_SCORES || score > (scores.at(-1)?.score ?? 0))
+    );
+  };
+
+  saveForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const name = playerInput.value.trim().slice(0, 16);
+    if (!name) return;
+    const scores = [
+      ...loadScores(),
+      { name, score: game.score, level: game.level },
+    ]
+      .sort((a, b) => b.score - a.score)
+      .slice(0, MAX_SCORES);
+    localStorage.setItem(SCORES_KEY, JSON.stringify(scores));
+    localStorage.setItem(NAME_KEY, name);
+    saveForm.hidden = true;
+    renderScores();
+    announce("Score saved.");
+    overlays.over.querySelector<HTMLElement>(".primary")?.focus();
+  });
+
+  // --- The game loop -----------------------------------------------------------
+
+  const gameOver = (reason: string) => {
+    $("#over-text").textContent =
+      `${reason} Final score: ${game.score}, level ${game.level}.`;
+    const best = qualifies(game.score);
+    saveForm.hidden = !best;
+    if (best) playerInput.value = localStorage.getItem(NAME_KEY) ?? "";
+    renderScores();
+    showOverlay("over");
+  };
+
+  const handle = (event: TEvent) => {
+    switch (event.type) {
+      case "flow":
+        renderCell(event.index, false);
+        runWater(event.index, event.channel, [event.from, event.to]);
+        route.push(event.index);
+        burst(game.startIndex, "ripple");
+        burst(event.index, "splash");
+        sound.wave();
+        break;
+      case "cleared": {
+        runWater(game.endIndex, 0);
+        cells[game.endIndex]?.classList.add("drained");
+        route.push(game.endIndex);
+        // A ripple of light runs along the finished canal.
+        route.forEach((index, i) => {
+          cells[index]?.style.setProperty("--delay", `${300 + i * 70}ms`);
+          replay(cells[index], "celebrate");
+        });
+        sound.cleared();
+        announce(`Level ${game.level} cleared.`);
+        setTimeout(
+          () => {
+            $("#cleared-title").textContent = `Level ${game.level} drained!`;
+            $("#cleared-text").textContent =
+              `+${event.bonus} bonus. Score: ${game.score}.`;
+            showOverlay("cleared");
+          },
+          Math.max(1100, 300 + route.length * 70 + 500),
+        );
+        break;
+      }
+      case "spill":
+      case "short": {
+        const index = event.type === "spill" ? event.index : game.endIndex;
+        const button = cells[index];
+        if (button) button.dataset["spill"] = "";
+        burst(index, "puddle");
+        replay(board, "spilled");
+        sound.over();
+        const reason =
+          event.type === "spill"
+            ? "The water spilled."
+            : `The water reached the drain ${event.missing} ${
+                event.missing === 1 ? "pipe" : "pipes"
+              } too soon.`;
+        announce(reason);
+        setTimeout(() => gameOver(reason), 1100);
+        break;
+      }
+    }
+  };
+
+  const loop = (now: number) => {
+    const elapsed = Math.min(100, now - lastFrame);
+    lastFrame = now;
+    if (!paused) {
+      for (const event of game.tick(elapsed)) handle(event);
+      const seconds = game.secondsToWave;
+      if (
+        game.phase === "playing" &&
+        !game.fast &&
+        seconds <= WARN_SECONDS &&
+        seconds > 0 &&
+        seconds !== lastTick
+      ) {
+        sound.tick(seconds === 1);
+      }
+      lastTick = seconds;
+      renderHud();
+    }
+    if (game.phase === "playing") frame = requestAnimationFrame(loop);
+    else renderHud();
+  };
+
+  const startLevel = () => {
+    paused = false;
+    route = [];
+    board.classList.remove("paused", "spilled");
+    renderAll();
+    // Start the cursor on the tile the tank opens into.
+    const tank = game.grid[game.startIndex];
+    if (tank?.kind === "start") setActive(neighbor(game.startIndex, tank.side));
+    showOverlay(undefined);
+    announce(
+      `Level ${game.level}. Place at least ${game.rules.required} pipes from the tank to the drain.`,
+    );
+    cancelAnimationFrame(frame);
+    lastFrame = performance.now();
+    frame = requestAnimationFrame(loop);
+  };
+
+  const setPaused = (value: boolean) => {
+    if (game.phase !== "playing" || value === paused) return;
+    paused = value;
+    board.classList.toggle("paused", paused);
+    lastFrame = performance.now();
+    showOverlay(paused ? "paused" : undefined);
+    renderHud();
+  };
+
+  const toggleSpeed = () => {
+    if (paused || game.phase !== "playing") return;
+    game.toggleFast();
+    sound.speed(game.fast);
+    renderHud();
+  };
+
+  // --- Input -------------------------------------------------------------------
+
+  const setActive = (index: number) => {
+    cells[active]?.setAttribute("tabindex", "-1");
+    active = index;
+    cells[active]?.setAttribute("tabindex", "0");
+  };
+
+  const place = (index: number) => {
+    if (paused) return;
+    const button = cells[index];
+    const result = game.place(index);
+    if (!result.ok) {
+      sound.blocked();
+      replay(button, "shake");
+      return;
+    }
+    if (result.replaced) sound.replace();
+    else sound.place();
+    // Keep the preview off this tile until the pointer leaves it.
+    button?.classList.add("just-placed");
+    renderCell(index);
+    button?.querySelector(".art")?.classList.add("pop");
+    renderQueue();
+    replay(queue, "shift");
+    renderHud();
+  };
+
+  board.addEventListener("click", (event) => {
+    const button = (event.target as Element).closest<HTMLButtonElement>(
+      ".cell",
+    );
+    if (!button) return;
+    const index = Number(button.dataset["index"]);
+    setActive(index);
+    place(index);
+  });
+
+  board.addEventListener("pointerout", (event) => {
+    const from = (event.target as Element).closest(".cell");
+    const to = (event.relatedTarget as Element | null)?.closest(".cell");
+    if (from && from !== to) from.classList.remove("just-placed");
+  });
+
+  const MOVES: Record<string, TSide> = {
+    ArrowUp: "n",
+    ArrowRight: "e",
+    ArrowDown: "s",
+    ArrowLeft: "w",
+  };
+
+  board.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      // Placed here rather than through the tile's own click, which Firefox
+      // doesn't fire on these buttons.
+      event.preventDefault();
+      if (!event.repeat) place(active);
+      return;
+    }
+    const side = MOVES[event.key];
+    if (!side) return;
+    event.preventDefault();
+    cells[active]?.classList.remove("just-placed");
+    setActive(neighbor(active, side));
+    cells[active]?.focus();
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
+    const target = event.target as Element;
+    const onBoard = target === document.body || board.contains(target);
+    const key = event.key.toLowerCase();
+    if (key === " " && onBoard && game.phase === "playing") {
+      event.preventDefault();
+      toggleSpeed();
+    } else if (key === "p" && !(target instanceof HTMLInputElement)) {
+      setPaused(!paused);
+    } else if (key === "escape" && paused) {
+      setPaused(false);
+    }
+  });
+
+  for (const button of document.querySelectorAll<HTMLButtonElement>(
+    "[data-action]",
+  )) {
+    button.addEventListener("click", () => {
+      const action = button.dataset["action"];
+      if (action === "new") {
+        game.newGame();
+        startLevel();
+      } else if (action === "next") {
+        game.nextLevel();
+        startLevel();
+      } else if (action === "resume") {
+        setPaused(false);
+      }
+    });
+  }
+
+  speedButton.addEventListener("click", toggleSpeed);
+  pauseButton.addEventListener("click", () => setPaused(!paused));
+  soundButton.addEventListener("click", () => {
+    sound.muted = !sound.muted;
+    localStorage.setItem(MUTED_KEY, sound.muted ? "1" : "0");
+    if (!sound.muted) sound.place();
+    renderHud();
+  });
+
+  // Never leave the water running in a background tab.
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) setPaused(true);
+  });
+
+  if (cells.length !== SIZE * SIZE)
+    throw new Error("The board is the wrong size");
+  renderAll();
+  renderScores();
+</script>
+
+<style>
+  /* Shared tokens (--ink, --primary, --shadow, ...) and .pressable come from
+     the layout. */
+  #canal {
+    --target: 24px;
+    --metal: light-dark(#b7a9e0, #776d99);
+    --metal-shine: light-dark(#eee9fc, #a69dc9);
+    --water: #22a6f2;
+    --water-shine: #b4e4ff;
+    --tile: light-dark(#fdfcff, #1c1a25);
+    --grid: light-dark(#ece8f3, #2c2939);
+    --spill: #ff5d73;
+    --bounce: cubic-bezier(0.3, 1.6, 0.5, 1);
+
+    font-size: max(1rem, 15px);
+
+    @media (pointer: coarse) {
+      --target: 44px;
+    }
+  }
+
+  .wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+    max-inline-size: 64rem;
+    margin-inline: auto;
+    padding: 1.5rem max(1.25rem, env(safe-area-inset-right, 0px))
+      max(2rem, env(safe-area-inset-bottom, 0px))
+      max(1.25rem, env(safe-area-inset-left, 0px));
+    container: wrap / inline-size;
+  }
+
+  header {
+    /* Leave room for the home and theme buttons in the top corner. */
+    padding-inline-end: 8rem;
+
+    & > h1 {
+      font-size: 2.1em;
+      font-weight: 800;
+      line-height: 1.25;
+    }
+  }
+
+  .tag {
+    display: inline-block;
+    padding: 0 0.4em;
+    border: 2px solid var(--ink);
+    border-radius: 10px;
+    background-color: var(--water);
+    color: var(--on-fill);
+    box-shadow: 3px 3px 0 var(--shadow);
+  }
+
+  /* --- Layout: status, board, then the tray; side by side when wide. --- */
+
+  .game {
+    display: grid;
+    grid-template-areas: "status" "board" "tray";
+    gap: 1.25rem;
+  }
+
+  @container wrap (inline-size > 50rem) {
+    .game {
+      grid-template-areas:
+        "board status"
+        "board tray";
+      /* The board is as big as the screen's height allows, under the
+         header. The column gets the size, not the board: an auto column
+         sized by its own child's percentage width collapses in Firefox. */
+      grid-template-columns:
+        min(clamp(22rem, calc(100dvh - 8.5rem), 40rem), calc(100% - 16rem))
+        minmax(14rem, 18rem);
+      grid-template-rows: auto 1fr;
+      justify-content: center;
+      column-gap: 2rem;
+    }
+  }
+
+  .status {
+    grid-area: status;
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+  }
+
+  .board-wrap {
+    grid-area: board;
+    position: relative;
+  }
+
+  .tray {
+    grid-area: tray;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    align-self: start;
+
+    & > h2 {
+      font-size: 0.8em;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      opacity: 0.75;
+    }
+  }
+
+  /* --- Status --- */
+
+  .hud {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.6rem;
+
+    & > div {
+      display: flex;
+      flex-direction: column;
+      padding: 0.4rem 0.7rem;
+      border: 2px solid var(--ink);
+      border-radius: 10px;
+      background-color: var(--surface);
+    }
+
+    & dt {
+      font-size: 0.72em;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      opacity: 0.75;
+      white-space: nowrap;
+    }
+
+    & dd {
+      inline-size: fit-content;
+      font-size: 1.5em;
+      font-weight: 800;
+      line-height: 1.2;
+      font-variant-numeric: tabular-nums;
+      transform-origin: left center;
+    }
+
+    & > :global(.done) {
+      background-color: var(--green);
+      color: var(--on-fill);
+    }
+  }
+
+  .meter {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+
+    & > p {
+      font-weight: 700;
+    }
+
+    & strong {
+      font-size: 1.25em;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+  }
+
+  .bar {
+    block-size: 1rem;
+    overflow: hidden;
+    border: 2px solid var(--ink);
+    border-radius: 999px;
+    background-color: var(--surface);
+
+    & > div {
+      block-size: 100%;
+      background-color: var(--water);
+      transform-origin: left;
+    }
+  }
+
+  /* The last seconds before a wave: the bar turns yellow and throbs. */
+  .game:has(#board:global(.soon)) .bar > div {
+    background-color: var(--yellow);
+    animation: throb 1s ease-in-out infinite;
+  }
+
+  /* --- Board --- */
+
+  #board {
+    display: grid;
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+    aspect-ratio: 1;
+    overflow: hidden;
+    border: 3px solid var(--ink);
+    border-radius: var(--radius);
+    background-color: var(--tile);
+    background-image:
+      linear-gradient(var(--grid) 1.5px, transparent 1.5px),
+      linear-gradient(90deg, var(--grid) 1.5px, transparent 1.5px);
+    background-size: 10% 10%;
+    box-shadow: var(--lift) var(--lift) 0 var(--shadow);
+    touch-action: manipulation;
+
+    &:global(.spilled) {
+      animation: board-shake 420ms ease-out;
+    }
+  }
+
+  .cell {
+    position: relative;
+    display: grid;
+    min-inline-size: 0;
+    /* The swap badge sizes itself from the tile. */
+    container-type: inline-size;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+
+    /* The drawing and the preview sit above the tile's hover card. */
+    & > .art-slot,
+    & > .ghost {
+      position: relative;
+      z-index: 1;
+      grid-area: 1 / 1;
+    }
+
+    &:is([data-state="wet"], [data-state="start"], [data-state="end"]) {
+      cursor: not-allowed;
+    }
+
+    /* The tank and the drain sit on tinted tiles. */
+    &[data-state="start"] {
+      background-color: color-mix(in srgb, var(--water) 22%, transparent);
+    }
+    &[data-state="end"] {
+      background-color: color-mix(in srgb, var(--green) 28%, transparent);
+    }
+
+    &[data-spill] {
+      background-color: color-mix(in srgb, var(--spill) 45%, transparent);
+    }
+
+    &:global(.shake) {
+      animation: shake 260ms ease-out;
+    }
+
+    /* The hover slot: a dashed outline, flat, so it never reads as a placed
+       tile. */
+    &::before {
+      content: "";
+      position: absolute;
+      inset: 7%;
+      z-index: 0;
+      border: 2px dashed var(--primary);
+      border-radius: 10px;
+      background-color: color-mix(in srgb, var(--primary) 10%, transparent);
+      opacity: 0;
+      scale: 0.85;
+      transition:
+        opacity 120ms ease-out,
+        scale 160ms var(--bounce);
+      pointer-events: none;
+    }
+
+    /* The keyboard cursor: a chunky ring that breathes. */
+    &:focus-visible {
+      z-index: 2;
+      outline: none;
+    }
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 2px;
+      z-index: 3;
+      border: 3px solid var(--ring);
+      border-radius: 12px;
+      box-shadow:
+        3px 3px 0 var(--shadow),
+        inset 0 0 0 2px color-mix(in srgb, var(--surface) 70%, transparent);
+      opacity: 0;
+      pointer-events: none;
+    }
+    &:focus-visible::after {
+      opacity: 1;
+      animation: breathe 1.4s ease-in-out infinite;
+    }
+  }
+
+  .art-slot {
+    display: grid;
+    min-inline-size: 0;
+  }
+
+  /* Overlap the neighbors by a hair, so no seam shows where tubes meet on
+     fractional pixels. */
+  .art-slot :global(.art) {
+    overflow: visible;
+    scale: 1.02;
+    transition: opacity 150ms ease-out;
+  }
+
+  #canal :global(.art),
+  .ghost {
+    display: block;
+    inline-size: 100%;
+    block-size: 100%;
+  }
+
+  .ghost {
+    /* Inside the hover card's border. */
+    clip-path: inset(calc(7% + 2px) round 8px);
+    opacity: 0;
+    scale: 0.8;
+    pointer-events: none;
+    transition:
+      opacity 120ms ease-out,
+      scale 160ms var(--bounce);
+  }
+
+  /* Hover and keyboard feedback, while the game runs. */
+  #board:not(.paused) .cell:not(:global(.just-placed)) {
+    /* An empty tile shows the piece you'd place there. */
+    &[data-state="empty"] {
+      &:focus-visible,
+      &:hover {
+        &::before {
+          opacity: 1;
+          scale: 1;
+        }
+        & .ghost {
+          opacity: 0.9;
+          scale: 1;
+        }
+      }
+    }
+
+    /* A dry pipe fades under the new piece, with the cost of the swap. */
+    &[data-state="pipe"] {
+      &:focus-visible,
+      &:hover {
+        & :global(.art) {
+          opacity: 0.25;
+        }
+        & .ghost {
+          clip-path: none;
+          opacity: 0.9;
+          scale: 1;
+        }
+        &::before {
+          content: "−40";
+          /* Inside the focus ring, even when it breathes in, and above it;
+             sized from the tile so it still fits on a phone. */
+          inset: max(6.5px, 14cqi) max(6.5px, 14cqi) auto auto;
+          z-index: 4;
+          padding: 0 0.25em;
+          border: max(1.5px, 3cqi) solid var(--ink);
+          border-radius: max(3px, 9cqi);
+          background-color: var(--yellow);
+          color: var(--on-fill);
+          font-size: min(0.7em, 21cqi);
+          font-weight: 800;
+          line-height: 1.3;
+          opacity: 1;
+          scale: 1;
+        }
+      }
+    }
+
+    /* Tiles that can't take a piece just tint. */
+    &[data-state="wet"]:hover::before {
+      inset: 0;
+      border: 0;
+      border-radius: 0;
+      background-color: color-mix(in srgb, var(--spill) 18%, transparent);
+      box-shadow: none;
+      opacity: 1;
+      scale: 1;
+    }
+  }
+
+  /* Touch screens have no hover: a tap shouldn't leave a preview behind. */
+  @media (hover: none) {
+    #board .cell:hover:not(:focus-visible) {
+      &::before {
+        opacity: 0 !important;
+      }
+      & .ghost {
+        opacity: 0 !important;
+      }
+      & :global(.art) {
+        opacity: 1 !important;
+      }
+    }
+  }
+
+  /* The preview is a blueprint: line art in the accent color, with no ink,
+     metal shine or water, so it can't pass for a placed pipe. */
+  #canal .ghost :global(.outline) {
+    stroke: var(--primary);
+  }
+  #canal .ghost :global(.metal) {
+    stroke: color-mix(in srgb, var(--primary) 16%, var(--surface));
+  }
+  #canal .ghost :global(:is(.shine, .water, .water-shine)) {
+    display: none;
+  }
+
+  /* Tubes: an ink outline, metal, a highlight, and water on top. */
+  #canal :global(.tube path) {
+    fill: none;
+  }
+  #canal :global(.outline) {
+    stroke: var(--ink);
+    stroke-width: 50;
+  }
+  #canal :global(.metal) {
+    stroke: var(--metal);
+    stroke-width: 36;
+  }
+  #canal :global(.shine) {
+    stroke: var(--metal-shine);
+    stroke-width: 8;
+  }
+  #canal :global(.water) {
+    stroke: var(--water);
+    stroke-width: 36;
+  }
+  #canal :global(.water-shine) {
+    stroke: var(--water-shine);
+    stroke-width: 8;
+  }
+  /* Water is dashed out of sight until it runs in. */
+  #canal :global(.water[pathLength]),
+  #canal :global(.water-shine[pathLength]) {
+    stroke-dasharray: 1 1;
+    stroke-dashoffset: 1;
+  }
+  #canal :global(.running) {
+    animation: fill var(--fill-ms, 450ms) linear forwards;
+  }
+  #board.paused :global(.running),
+  #board.paused :global(.fx) {
+    animation-play-state: paused;
+  }
+
+  /* A placed piece drops in with a little bounce. */
+  .art-slot :global(.art.pop) {
+    animation: pop 260ms var(--bounce);
+  }
+
+  #canal :global(.tank) {
+    fill: var(--water);
+    stroke: var(--ink);
+    stroke-width: 5;
+  }
+  #canal :global(.waves) {
+    fill: none;
+    stroke: white;
+    stroke-width: 5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    animation: waves 1.8s linear infinite;
+  }
+  #canal :global(.tank-body),
+  #canal :global(.drain-body) {
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+  #board:global(.soon) :global(.tank-body) {
+    animation: wobble 0.5s ease-in-out infinite;
+  }
+  #canal :global(.drain) {
+    fill: var(--green);
+    stroke: var(--ink);
+    stroke-width: 5;
+  }
+  #canal :global(.grate) {
+    stroke: var(--ink);
+    stroke-width: 6;
+    stroke-linecap: round;
+  }
+  .cell:global(.drained) :global(.drain) {
+    fill: var(--water);
+  }
+  .cell:global(.drained) :global(.drain-body) {
+    animation: gulp 500ms var(--bounce) 250ms;
+  }
+
+  /* The finished canal lights up tile by tile. */
+  .cell:global(.celebrate) :global(.art) {
+    animation: celebrate 520ms ease-out var(--delay, 0ms);
+  }
+
+  /* One-off effects inside a tile. */
+  .cell :global(.fx) {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    margin: auto;
+    border-radius: 50%;
+    pointer-events: none;
+  }
+  /* Water arriving: a ring spreads from the middle of the tile. */
+  .cell :global(.fx.splash) {
+    inline-size: 70%;
+    block-size: 70%;
+    border: 3px solid var(--water-shine);
+    animation: splash 520ms ease-out forwards;
+  }
+  /* The tank sends out a wave. */
+  .cell :global(.fx.ripple) {
+    inline-size: 66%;
+    block-size: 66%;
+    border: 3px solid var(--water);
+    animation: ripple 700ms ease-out forwards;
+  }
+  /* A spill: a puddle spreads past the tile. */
+  .cell :global(.fx.puddle) {
+    z-index: 0;
+    inline-size: 150%;
+    block-size: 150%;
+    margin: -25%;
+    border-radius: 46% 54% 42% 58% / 52% 44% 56% 48%;
+    background-color: color-mix(in srgb, var(--water) 55%, transparent);
+    animation: puddle 700ms ease-out forwards;
+  }
+
+  /* --- Overlays --- */
+
+  .overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    display: grid;
+    place-items: center;
+    padding: 1rem;
+    overflow: auto;
+    border-radius: var(--radius);
+    background-color: color-mix(in srgb, var(--paper) 72%, transparent);
+    backdrop-filter: blur(2px);
+    animation: fade-in 200ms ease-out;
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  .card {
+    display: flex;
+    flex-direction: column;
+    align-items: start;
+    gap: 0.9rem;
+    max-inline-size: 26rem;
+    padding: 1.25rem 1.4rem;
+    border: 2px solid var(--ink);
+    border-radius: var(--radius);
+    background-color: var(--surface);
+    box-shadow: var(--lift) var(--lift) 0 var(--shadow);
+    line-height: 1.55;
+    text-wrap: pretty;
+    animation: card-in 320ms var(--bounce);
+
+    & > h2 {
+      font-size: 1.45em;
+      font-weight: 800;
+      line-height: 1.2;
+    }
+  }
+
+  /* The tank and drain named in the intro, as chips in their tiles' colors:
+     colored text alone is too faint on the card. */
+  .tank-word,
+  .drain-word {
+    padding: 0 0.25em;
+    border-radius: 4px;
+    color: var(--on-fill);
+  }
+  .tank-word {
+    background-color: var(--water);
+  }
+  .drain-word {
+    background-color: var(--green);
+  }
+
+  details {
+    inline-size: 100%;
+
+    & > summary {
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    & > ul {
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+      margin-block-start: 0.5rem;
+      padding-inline-start: 1.1rem;
+      font-size: 0.92em;
+    }
+  }
+
+  kbd {
+    padding: 0 0.3em;
+    border: 1.5px solid currentColor;
+    border-radius: 4px;
+    font: inherit;
+    font-size: 0.85em;
+    font-weight: 700;
+  }
+
+  .scores-block {
+    inline-size: 100%;
+
+    & > h3 {
+      font-size: 0.8em;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      opacity: 0.75;
+    }
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  .scores {
+    margin-block-start: 0.3rem;
+    padding-inline-start: 1.4rem;
+
+    & > :global(li) {
+      font-variant-numeric: tabular-nums;
+    }
+    & :global(span + span) {
+      margin-inline-start: 0.5em;
+      opacity: 0.75;
+    }
+  }
+
+  #save-score {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    inline-size: 100%;
+    font-weight: 800;
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  .save-row {
+    display: flex;
+    gap: 0.75rem;
+    padding: 0 4px 4px 0;
+
+    & > input {
+      flex: 1;
+      min-inline-size: 0;
+      padding: 0.35rem 0.7rem;
+      border: 2px solid var(--ink);
+      border-radius: 10px;
+      background-color: var(--paper);
+    }
+  }
+
+  /* --- Tray --- */
+
+  /* The next piece is bigger; the five shrink together to fit the tray. */
+  #queue {
+    display: grid;
+    grid-template-columns: 1.55fr repeat(4, 1fr);
+    align-items: end;
+    gap: 0.6rem;
+    max-inline-size: 18rem;
+    padding: 0;
+    list-style: none;
+
+    & > li {
+      aspect-ratio: 1;
+      /* Room inside the frame, so pipe ends stop short of its border. */
+      padding: 10%;
+      border: 2px solid var(--ink);
+      border-radius: 8px;
+      background-color: var(--tile);
+    }
+
+    & > li:first-child {
+      border-width: 3px;
+      background-color: var(--primary-soft);
+      box-shadow: 3px 3px 0 var(--shadow);
+    }
+
+    /* After a piece is placed, the line moves up. */
+    &:global(.shift) > li {
+      animation: slide-in 240ms ease-out;
+    }
+    &:global(.shift) > li:first-child {
+      animation: pop 280ms var(--bounce);
+    }
+  }
+
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    padding: 0.5rem 4px 4px 0;
+  }
+
+  .button {
+    min-block-size: max(var(--target), 2.75rem);
+    padding: 0.35rem 1.1rem;
+    background-color: var(--surface);
+    font-weight: 800;
+
+    @media (hover: hover) {
+      &:hover:not(:disabled, .primary, #speed[aria-pressed="true"]) {
+        background-color: var(--primary-soft);
+      }
+    }
+
+    &.primary {
+      background-color: var(--primary);
+      color: var(--on-primary);
+    }
+
+    &[aria-pressed="true"]#speed {
+      background-color: var(--water);
+      color: var(--on-fill);
+    }
+
+    &:disabled {
+      opacity: 0.45;
+      box-shadow: none;
+      translate: none;
+      cursor: default;
+    }
+  }
+
+  .hud dd:global(.bump) {
+    animation: bump 320ms var(--bounce);
+  }
+
+  /* --- Animations --- */
+
+  @keyframes fill {
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+
+  @keyframes pop {
+    from {
+      scale: 0.6;
+      opacity: 0.4;
+    }
+  }
+
+  @keyframes slide-in {
+    from {
+      translate: 30% 0;
+      opacity: 0.3;
+    }
+  }
+
+  @keyframes bump {
+    40% {
+      scale: 1.3;
+      color: var(--water);
+    }
+  }
+
+  @keyframes shake {
+    20% {
+      translate: -4px 0;
+    }
+    40% {
+      translate: 4px 0;
+    }
+    60% {
+      translate: -3px 0;
+    }
+    80% {
+      translate: 2px 0;
+    }
+  }
+
+  @keyframes board-shake {
+    15% {
+      translate: -6px 2px;
+    }
+    35% {
+      translate: 5px -2px;
+    }
+    55% {
+      translate: -4px 1px;
+    }
+    75% {
+      translate: 2px 0;
+    }
+  }
+
+  @keyframes breathe {
+    50% {
+      scale: 0.92;
+    }
+  }
+
+  @keyframes waves {
+    to {
+      translate: -18px 0;
+    }
+  }
+
+  @keyframes wobble {
+    25% {
+      rotate: -7deg;
+      scale: 1.06;
+    }
+    75% {
+      rotate: 7deg;
+      scale: 1.06;
+    }
+  }
+
+  @keyframes gulp {
+    40% {
+      scale: 1.2;
+    }
+  }
+
+  @keyframes celebrate {
+    35% {
+      scale: 1.14;
+      filter: brightness(1.35) saturate(1.3);
+    }
+  }
+
+  @keyframes splash {
+    from {
+      scale: 0.3;
+      opacity: 1;
+    }
+    to {
+      scale: 1.4;
+      opacity: 0;
+    }
+  }
+
+  @keyframes ripple {
+    from {
+      scale: 0.9;
+      opacity: 0.9;
+    }
+    to {
+      scale: 2.2;
+      opacity: 0;
+    }
+  }
+
+  @keyframes puddle {
+    from {
+      scale: 0.2;
+      opacity: 0;
+    }
+    to {
+      scale: 1;
+      opacity: 1;
+    }
+  }
+
+  @keyframes throb {
+    50% {
+      opacity: 0.55;
+    }
+  }
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes card-in {
+    from {
+      translate: 0 16px;
+      scale: 0.94;
+      opacity: 0;
+    }
+  }
+
+  /* Keep the water running in, and drop the rest. */
+  @media (prefers-reduced-motion: reduce) {
+    #canal *,
+    #canal *::before,
+    #canal *::after {
+      animation-duration: 0s !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0s !important;
+    }
+    #canal :global(.running) {
+      animation-duration: var(--fill-ms, 450ms) !important;
+    }
+  }
+</style>

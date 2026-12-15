@@ -1,158 +1,189 @@
 ---
 import { Font } from "astro:assets";
+
 interface Props {
   title: string;
+  description: string;
 }
 
-const { title } = Astro.props;
+const { title, description } = Astro.props;
 const pathname = Astro.url.pathname.endsWith("/") ? Astro.url.pathname : `${Astro.url.pathname}/`;
 const canonicalURL = new URL(pathname, Astro.site);
+const isHome = pathname === "/";
 ---
 
 <!doctype html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="description" content="Astro description" />
-    <meta name="viewport" content="width=device-width" />
-    <link rel="icon" type="image/svg+xml" href="/fav.png" />
-    <meta name="generator" content={Astro.generator} />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- "light dark" follows the system; the theme button pins one. The
+         script applies a pinned theme before the first paint. -->
+    <meta name="color-scheme" content="light dark" />
+    <script is:inline>
+      try {
+        document.querySelector('meta[name="color-scheme"]').content =
+          localStorage.getItem("color-scheme") ?? "light dark";
+      } catch {}
+    </script>
     <title>{title}</title>
+    <meta name="description" content={description} />
     <link rel="canonical" href={canonicalURL} />
+    <!-- The PNG's size makes browsers that read SVG icons pick the SVG. -->
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="generator" content={Astro.generator} />
     <Font cssVariable="--font-barlow" preload />
     <slot name="head" />
   </head>
   <body>
-    <input type="checkbox" name="toggle-theme" id="toggle-theme" />
-    <label for="toggle-theme">
-      <div>
-        <span>🌖</span>
-        <span>🌞</span>
-      </div>
-    </label>
+    <div class="corner">
+      {
+        !isHome && (
+          <a href="/" class="corner-button" aria-label="Home">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3.5 11 12 3.8l8.5 7.2M6 9v11h4.5v-5.5h3V20H18V9" />
+            </svg>
+          </a>
+        )
+      }
+      <button type="button" class="corner-button theme-toggle">
+        <svg class="when-light" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M20.5 13.2A8.5 8.5 0 1 1 10.8 3.5a6.6 6.6 0 0 0 9.7 9.7z" />
+        </svg>
+        <svg class="when-dark" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="4.2" />
+          <path
+            d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"
+          />
+        </svg>
+        <span class="when-light visually-hidden">Switch to dark theme</span>
+        <span class="when-dark visually-hidden">Switch to light theme</span>
+      </button>
+    </div>
     <slot />
   </body>
 </html>
+
+<script>
+  // The theme button picks the opposite of what is on screen. Picking the
+  // system's own theme forgets the choice, so the site follows the system
+  // again; any other choice is kept, even if the system later matches it.
+  const KEY = "color-scheme";
+  const meta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
+  const system = matchMedia("(prefers-color-scheme: dark)");
+
+  const apply = (stored: string | null) => {
+    if (meta) meta.content = stored ?? "light dark";
+  };
+
+  document.querySelector(".theme-toggle")?.addEventListener("click", () => {
+    const shown =
+      meta?.content === "dark" || (meta?.content !== "light" && system.matches)
+        ? "dark"
+        : "light";
+    const target = shown === "dark" ? "light" : "dark";
+    const systemTheme = system.matches ? "dark" : "light";
+    const stored = target === systemTheme ? null : target;
+    try {
+      if (stored) localStorage.setItem(KEY, stored);
+      else localStorage.removeItem(KEY);
+    } catch {
+      // Storage is blocked: still switch, just don't remember it.
+    }
+    apply(stored);
+  });
+
+  // Keep other tabs in step.
+  addEventListener("storage", (event) => {
+    if (event.key === KEY) apply(event.newValue);
+  });
+</script>
+
 <style is:global>
+  /* --- Theme -----------------------------------------------------------
+     The <meta name="color-scheme"> picks the scheme, and every color below
+     follows it through light-dark(). */
   :root {
-    --bg-light: white;
-    --fg-light: #3a6070;
-    --border-color-light: #1b4152;
-    --bg-dark: #181a1b;
-    --fg-dark: white;
-    --border-color-dark: #3785a7;
+    color-scheme: light dark;
 
-    --info-bg-light: #daedf4;
-    --info-color-light: #1b4152;
-    --info-light-bg-light: #daedf4;
-    --info-bg-dark: #12323e;
-    --info-color-dark: #e6e6e6;
-    --info-light-bg-dark: #3785a7;
+    &:has(> head > meta[name="color-scheme"][content="dark"]) {
+      color-scheme: dark;
+    }
+    &:has(> head > meta[name="color-scheme"][content="light"]) {
+      color-scheme: light;
+    }
 
-    --success-bg-light: #91ebb7;
-    --success-color-light: #0f4426;
-    --success-light-bg-light: #dae2de;
-    --success-bg-dark: #146d46;
-    --success-color-dark: #dfdfdf;
-    --success-light-bg-dark: #28332f;
+    --ink: light-dark(#1e1a26, #f1edfa);
+    --paper: light-dark(#f9f7fe, #16131b);
+    --surface: light-dark(#ffffff, #231e2d);
+    --muted: light-dark(#ddd8e9, #4b4558);
+    --primary: light-dark(#8932e5, #b187f5);
+    --on-primary: light-dark(#ffffff, #1e1a26);
+    --primary-soft: light-dark(#ece4ff, #382a50);
+    --shadow: light-dark(#1e1a26, #7a1fd1);
+    --ring: light-dark(#db2777, #f472b6);
+    --dots: color-mix(in srgb, var(--ink) 13%, transparent);
 
-    --warning-bg-light: #f2f5a4;
-    --warning-color-light: #4c4b12;
-    --warning-light-bg-light: #f9fcc7;
-    --warning-bg-dark: #4a4b08;
-    --warning-color-dark: #e4e4e4;
-    --warning-light-bg-dark: #3b3e03;
+    /* Bright fills look the same in both themes, always with dark text. */
+    --on-fill: #1e1a26;
+    --yellow: #ffd23f;
+    --green: #5bd98d;
 
-    --error-bg-light: #fab0a5;
-    --error-color-light: #511f18;
-    --error-light-bg-light: #ffe7e3;
-    --error-bg-dark: #661206;
-    --error-color-dark: #e6dbdb;
-    --error-light-bg-dark: #440a00;
+    --lift: 4px;
+    --radius: 12px;
 
-    --day-bg-light: #3a6070;
-    --day-color-light: white;
-    --day-bg-dark: #2e4d5a;
-    --day-color-dark: white;
+    accent-color: var(--primary);
+  }
 
-    --highlight-bg-light: #f5def1;
-    --highlight-fg-light: #db1cbb;
-    --highlight-bg-dark: #5a084c;
-    --highlight-fg-dark: #ee60d6;
-
-    --text-color-light: #037d9c;
-    --text-color-dark: #73d1e9;
-
-    --spacing: 5;
-
-    --spacing-1: calc(var(--spacing) * 1px);
-    --spacing-2: calc(var(--spacing) * 2px);
-    --spacing-3: calc(var(--spacing) * 3px);
-
-    font-size: 16px;
-
-    @media only screen and (max-width: 550px) {
-      --spacing: 2.5;
-
-      font-size: 12px;
+  /* The theme button shows the moon in the light theme and the sun in the
+     dark one. Dark is on screen when it's pinned, or when the system is dark
+     and light isn't pinned. */
+  .theme-toggle .when-dark {
+    display: none;
+  }
+  :root:has(> head > meta[name="color-scheme"][content="dark"]) .theme-toggle {
+    & .when-light {
+      display: none;
+    }
+    & .when-dark {
+      display: block;
     }
   }
-  html {
-    font-family: var(--font-barlow), system-ui, sans-serif;
-    background: #13151a;
-    background-size: 224px;
-    color: var(--fg);
-    background-color: var(--bg);
-  }
-  code {
-    font-family:
-      Menlo,
-      Monaco,
-      Lucida Console,
-      Liberation Mono,
-      DejaVu Sans Mono,
-      Bitstream Vera Sans Mono,
-      Courier New,
-      monospace;
+  @media (prefers-color-scheme: dark) {
+    :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .theme-toggle {
+      & .when-light {
+        display: none;
+      }
+      & .when-dark {
+        display: block;
+      }
+    }
   }
 
-  /*
-	1. Use a more-intuitive box-sizing model.
-	*/
+  /* --- Reset --- */
   *,
   *::before,
   *::after {
     box-sizing: border-box;
   }
-  /*
-	2. Remove default margin
-	*/
+
   * {
     margin: 0;
-    box-sizing: border-box;
-    color: var(--fg);
-    transition:
-      color 0.2s linear,
-      background-color 0.2s linear,
-      border 0.2s linear,
-      transform 0.2s linear,
-      opacity 0.2s linear,
-      outline-width 0.2s linear,
-      outline-offset 0.2s linear !important;
   }
-  /*
-	Typographic tweaks!
-	3. Add accessible line-height
-	4. Improve text rendering
-	*/
+
+  html {
+    background-color: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-barlow), system-ui, sans-serif;
+  }
+
   body {
     line-height: 1.5;
     -webkit-font-smoothing: antialiased;
-    width: 100vw;
   }
-  /*
-	5. Improve media defaults
-	*/
+
   img,
   picture,
   video,
@@ -161,18 +192,19 @@ const canonicalURL = new URL(pathname, Astro.site);
     display: block;
     max-width: 100%;
   }
-  /*
-	6. Remove built-in form typography styles
-	*/
+
   input,
   button,
   textarea,
   select {
     font: inherit;
+    color: inherit;
   }
-  /*
-	7. Avoid text overflows
-	*/
+
+  a {
+    color: inherit;
+  }
+
   p,
   h1,
   h2,
@@ -183,192 +215,107 @@ const canonicalURL = new URL(pathname, Astro.site);
     overflow-wrap: break-word;
   }
 
-  #toggle-theme {
-    display: none;
+  .visually-hidden {
+    position: absolute;
+    clip-path: inset(50%);
+    overflow: hidden;
+    inline-size: 1px;
+    block-size: 1px;
+    margin: -1px;
+    white-space: nowrap;
+  }
 
-    &:checked + label > div {
-      transform: translateY(calc(-2 * var(--toggle-size) * 1px));
+  /* --- Shared pieces ---------------------------------------------------- */
+
+  /* A page in the shared playful style. */
+  .brutal {
+    min-block-size: 100dvh;
+    background-color: var(--paper);
+    background-image: radial-gradient(var(--dots) 1.2px, transparent 1.6px);
+    background-size: 24px 24px;
+    color: var(--ink);
+
+    & :focus-visible {
+      outline: 3px solid var(--ring);
+      outline-offset: 3px;
     }
-    & + label {
-      --toggle-size: calc(var(--spacing) * 10);
-      --toggle-size-px: calc(var(--toggle-size) * 1px);
-      cursor: pointer;
-      position: fixed;
-      top: 15px;
-      right: 15px;
-      font-size: 2em;
-      width: var(--toggle-size-px);
-      height: var(--toggle-size-px);
-      aspect-ratio: 1;
-      display: flex;
-      overflow: hidden;
-      transition: font-size 0.1s linear;
+  }
 
-      & > div {
-        width: 100%;
-        height: 300%;
-        display: flex;
-        flex-direction: column;
-        justify-content: space-between;
-        align-items: center;
-        transition: transform 0.2s linear;
+  /* Home and theme buttons, pinned to the top-right corner of every page. */
+  .corner {
+    position: fixed;
+    z-index: 10;
+    inset-block-start: max(1rem, env(safe-area-inset-top, 0px));
+    inset-inline-end: max(1rem, env(safe-area-inset-right, 0px));
+    display: flex;
+    gap: 10px;
+  }
 
-        & > span {
-          width: var(--toggle-size-px);
-          height: var(--toggle-size-px);
-          aspect-ratio: 1;
-          flex-shrink: 0;
-          display: flex;
-          justify-content: center;
-          align-items: center;
-        }
-      }
+  .corner-button {
+    display: grid;
+    place-items: center;
+    inline-size: 44px;
+    block-size: 44px;
+    padding: 0;
+    background-color: var(--surface);
+    color: var(--ink);
 
+    & > svg {
+      inline-size: 22px;
+      block-size: 22px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2.25;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+  }
+
+  /* Something you can press: hard shadow, lifts on hover and focus, sinks on
+     press. */
+  .pressable,
+  .corner-button {
+    border: 2px solid var(--ink);
+    border-radius: var(--radius);
+    box-shadow: var(--lift) var(--lift) 0 var(--shadow);
+    cursor: pointer;
+    transition:
+      translate 110ms ease-out,
+      box-shadow 110ms ease-out,
+      background-color 150ms linear,
+      rotate 110ms ease-out;
+
+    @media (hover: hover) {
       &:hover {
-        font-size: 2.2em;
+        translate: -2px -2px;
+        box-shadow: calc(var(--lift) + 2px) calc(var(--lift) + 2px) 0 var(--shadow);
       }
+    }
 
-      @media only screen and (max-width: 550px) {
-        font-size: 1em;
+    &:active {
+      translate: var(--lift) var(--lift);
+      box-shadow: 0 0 0 var(--shadow);
+      transition-duration: 40ms;
+    }
 
-        &:hover {
-          font-size: 1.2em;
-        }
-      }
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
     }
   }
 
-  :root {
-    --bg: var(--bg-light);
-    --fg: var(--fg-light);
-    --border-color: var(--border-color-light);
+  /* Focus is part of the look: the control lifts, and its border and shadow
+     take the focus color. */
+  .pressable:focus-visible,
+  .corner-button:focus-visible {
+    outline: none;
+    translate: -2px -2px;
+    border-color: var(--ring);
+    box-shadow: calc(var(--lift) + 2px) calc(var(--lift) + 2px) 0 var(--ring);
 
-    --info-bg: var(--info-bg-light);
-    --info-color: var(--info-color-light);
-    --info-light-bg: var(--info-light-bg-light);
-
-    --success-bg: var(--success-bg-light);
-    --success-color: var(--success-color-light);
-    --success-light-bg: var(--success-light-bg-light);
-
-    --warning-bg: var(--warning-bg-light);
-    --warning-color: var(--warning-color-light);
-    --warning-light-bg: var(--warning-light-bg-light);
-
-    --error-bg: var(--error-bg-light);
-    --error-color: var(--error-color-light);
-    --error-light-bg: var(--error-light-bg-light);
-
-    --day-bg: var(--day-bg-light);
-    --day-color: var(--day-color-light);
-
-    --highlight-fg: var(--highlight-fg-light);
-    --highlight-bg: var(--highlight-bg-light);
-
-    --text-color: var(--text-color-light);
-
-    &:has(#toggle-theme:checked) {
-      --bg: var(--bg-dark);
-      --fg: var(--fg-dark);
-      --border-color: var(--border-color-dark);
-
-      --info-bg: var(--info-bg-dark);
-      --info-color: var(--info-color-dark);
-      --info-light-bg: var(--info-light-bg-dark);
-
-      --success-bg: var(--success-bg-dark);
-      --success-color: var(--success-color-dark);
-      --success-light-bg: var(--success-light-bg-dark);
-
-      --warning-bg: var(--warning-bg-dark);
-      --warning-color: var(--warning-color-dark);
-      --warning-light-bg: var(--warning-light-bg-dark);
-
-      --error-bg: var(--error-bg-dark);
-      --error-color: var(--error-color-dark);
-      --error-light-bg: var(--error-light-bg-dark);
-
-      --day-bg: var(--day-bg-dark);
-      --day-color: var(--day-color-dark);
-
-      --highlight-fg: var(--highlight-fg-dark);
-      --highlight-bg: var(--highlight-bg-dark);
-
-      --text-color: var(--text-color-dark);
-
-      --green-1: #2abf63;
-      --green-2: #1f9c4f;
-      --green-3: #17733a;
-      --red-1: #fa6475;
-      --red-2: #db4f5f;
-      --red-3: #a83240;
-      --yellow-1: #edcd58;
-      --yellow-2: #cfb144;
-      --yellow-3: #99822f;
-    }
-  }
-  @media only screen and (prefers-color-scheme: dark) {
-    #toggle-theme + label > div {
-      flex-direction: column-reverse;
-    }
-    :root {
-      --bg: var(--bg-dark);
-      --fg: var(--fg-dark);
-      --border-color: var(--border-color-dark);
-
-      --info-bg: var(--info-bg-dark);
-      --info-color: var(--info-color-dark);
-      --info-light-bg: var(--info-light-bg-dark);
-
-      --success-bg: var(--success-bg-dark);
-      --success-color: var(--success-color-dark);
-      --success-light-bg: var(--success-light-bg-dark);
-
-      --warning-bg: var(--warning-bg-dark);
-      --warning-color: var(--warning-color-dark);
-      --warning-light-bg: var(--warning-light-bg-dark);
-
-      --error-bg: var(--error-bg-dark);
-      --error-color: var(--error-color-dark);
-      --error-light-bg: var(--error-light-bg-dark);
-
-      --day-bg: var(--day-bg-dark);
-      --day-color: var(--day-color-dark);
-
-      --highlight-fg: var(--highlight-fg-dark);
-      --highlight-bg: var(--highlight-bg-dark);
-
-      --text-color: var(--text-color-dark);
-
-      &:has(#toggle-theme:checked) {
-        --bg: var(--bg-light);
-        --fg: var(--fg-light);
-        --border-color: var(--border-color-light);
-
-        --info-bg: var(--info-bg-light);
-        --info-color: var(--info-color-light);
-        --info-light-bg: var(--info-light-bg-light);
-
-        --success-bg: var(--success-bg-light);
-        --success-color: var(--success-color-light);
-        --success-light-bg: var(--success-light-bg-light);
-
-        --warning-bg: var(--warning-bg-light);
-        --warning-color: var(--warning-color-light);
-        --warning-light-bg: var(--warning-light-bg-light);
-
-        --error-bg: var(--error-bg-light);
-        --error-color: var(--error-color-light);
-        --error-light-bg: var(--error-light-bg-light);
-
-        --day-bg: var(--day-bg-light);
-        --day-color: var(--day-color-light);
-
-        --highlight-fg: var(--highlight-fg-light);
-        --highlight-bg: var(--highlight-bg-light);
-
-        --text-color: var(--text-color-light);
-      }
+    /* Forced colors drop shadows and custom border colors: keep an outline. */
+    @media (forced-colors: active) {
+      outline: 3px solid CanvasText;
+      outline-offset: 3px;
     }
   }
 </style>
