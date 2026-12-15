@@ -8,7 +8,7 @@ const profiles = [
   { href: "https://bsky.app/profile/superkxt.com", label: "Bluesky" },
 ];
 
-const projects = [
+const playground = [
   { href: "/wordle", label: "Wordle Finder" },
   { href: "/menu", label: "Menu" },
   { href: "/canal-control", label: "Canal Control" },
@@ -43,11 +43,11 @@ const projects = [
         </ul>
       </nav>
 
-      <nav aria-labelledby="projects-title">
-        <h2 id="projects-title">Projects</h2>
+      <nav aria-labelledby="playground-title">
+        <h2 id="playground-title">Playground</h2>
         <ul role="list">
           {
-            projects.map(({ href, label }) => (
+            playground.map(({ href, label }) => (
               <li>
                 <a class="chip pressable" href={href}>
                   {label}
@@ -182,7 +182,7 @@ const projects = [
     }
   }
 
-  nav[aria-labelledby="projects-title"] .chip {
+  nav[aria-labelledby="playground-title"] .chip {
     background-color: var(--primary-soft);
 
     @media (hover: hover) {
