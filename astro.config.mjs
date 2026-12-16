@@ -6,6 +6,9 @@ import { defineConfig, fontProviders } from "astro/config";
 export default defineConfig({
   site: "https://superkxt.com",
   server: { host: true },
+  // The stylesheets are small: put them in each page so nothing blocks the
+  // first paint waiting on a CSS request.
+  build: { inlineStylesheets: "always" },
   vite: {
     plugins: [
       {
