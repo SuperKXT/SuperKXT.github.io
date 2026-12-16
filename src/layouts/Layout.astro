@@ -15,22 +15,23 @@ interface Props {
   description: string;
   /** The share card's title; defaults to `title`. */
   shareTitle?: string;
+  /** The wide share card, from public/; X shows this one. */
+  shareImage?: ShareImage;
   /**
-   * The share card images, from public/: the wide card first (most sites take
-   * the first), then a square one last, which WhatsApp takes and shows as a
-   * square thumbnail instead of squashing the wide one.
+   * The square share card, from public/. It goes first among the og:image
+   * tags: WhatsApp takes the first and squashes a wide one into its square
+   * thumbnail. Facebook and LinkedIn take it too and crop it to their 1.91:1
+   * banner, so keep what matters inside the middle 52% of its height.
    */
-  shareImages?: ShareImage[];
+  shareSquare?: ShareImage;
 }
 
 const {
   title,
   description,
   shareTitle = title,
-  shareImages = [
-    { src: "/og.png", width: 1200, height: 630, alt: "The Saad Khan logo: an S of three slabs over the name" },
-    { src: "/og-square.png", width: 800, height: 800, alt: "The Saad Khan logo: an S of three slabs over the name" },
-  ],
+  shareImage = { src: "/og.png", width: 1200, height: 630, alt: "The Saad Khan logo: an S of three slabs over the name" },
+  shareSquare = { src: "/og-square.png", width: 800, height: 800, alt: "The Saad Khan logo: an S of three slabs" },
 } = Astro.props;
 const pathname = Astro.url.pathname.endsWith("/") ? Astro.url.pathname : `${Astro.url.pathname}/`;
 const canonicalURL = new URL(pathname, Astro.site);
@@ -61,7 +62,7 @@ const isHome = pathname === "/";
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonicalURL} />
     {
-      shareImages.map(({ src, width, height, alt }) => (
+      [shareSquare, shareImage].map(({ src, width, height, alt }) => (
         <>
           <meta property="og:image" content={new URL(src, Astro.site)} />
           <meta property="og:image:width" content={String(width)} />
@@ -71,8 +72,8 @@ const isHome = pathname === "/";
       ))
     }
     <meta name="twitter:card" content="summary_large_image" />
-    {shareImages[0] && <meta name="twitter:image" content={new URL(shareImages[0].src, Astro.site)} />}
-    {shareImages[0] && <meta name="twitter:image:alt" content={shareImages[0].alt} />}
+    <meta name="twitter:image" content={new URL(shareImage.src, Astro.site)} />
+    <meta name="twitter:image:alt" content={shareImage.alt} />
 
     <!-- The PNG's size makes browsers that read SVG icons pick the SVG. -->
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
