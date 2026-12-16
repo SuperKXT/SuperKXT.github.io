@@ -604,8 +604,12 @@ const KEY_ROWS = ["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"]; // cspell:disable-line
       gap: 4rem;
       padding-block: 1.5rem;
       /* Keep the results card clear of the corner buttons (about 140px from
-         the right edge) when the side margins are too narrow for them. */
-      padding-inline: max(1.25rem, calc(140px - (100cqi - 68rem) / 2));
+         the right edge) when the side margin is too narrow for them. The
+         margin is zero, not negative, below 68rem. */
+      padding-inline-end: max(
+        1.25rem,
+        calc(140px - max(0px, (100cqi - 68rem) / 2))
+      );
     }
   }
 
