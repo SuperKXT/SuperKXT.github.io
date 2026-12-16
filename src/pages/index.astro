@@ -97,7 +97,10 @@ const earlierVersions = [
     flex-direction: column;
     align-items: center;
     gap: 2rem;
-    /* Reveal the links as the logo settles. */
+    /* Bring the links up as the logo settles. They start dimmed, not
+       hidden: the logo is inline SVG, which never counts as the page's
+       Largest Contentful Paint, so the links have to be visible from the
+       first paint or the page has no LCP at all. */
     animation: show-links 500ms ease-out 1500ms both;
 
     @media (prefers-reduced-motion: reduce) {
@@ -107,7 +110,7 @@ const earlierVersions = [
 
   @keyframes show-links {
     from {
-      opacity: 0;
+      opacity: 0.35;
       translate: 0 10px;
     }
   }
