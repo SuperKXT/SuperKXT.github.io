@@ -1,7 +1,7 @@
 ---
 import Layout from "../layouts/Layout.astro";
 
-const ROWS = 6;
+const ROWS = 9;
 const COLS = 5;
 const KEY_ROWS = ["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"]; // cspell:disable-line
 ---
@@ -37,6 +37,10 @@ const KEY_ROWS = ["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"]; // cspell:disable-line
           Pasting or Dropping a screenshot also works.
         </p>
         <p id="message" class="message" role="status" hidden></p>
+        <div id="board-choice" class="board-choice" hidden>
+          <p id="board-choice-label">Which board do you want to solve?</p>
+          <div role="group" aria-labelledby="board-choice-label"></div>
+        </div>
 
         <div id="board" aria-label="Your guesses" role="group">
           {Array.from({ length: ROWS }, (_, row) => (
@@ -140,11 +144,12 @@ const KEY_ROWS = ["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"]; // cspell:disable-line
     type TTileState,
   } from "../wordle/wordle.ts";
   import {
-    readWordleScreenshot,
+    readScreenshot,
     ScreenshotError,
+    type TBoard,
   } from "../wordle/screenshot.ts";
 
-  const ROWS = 6;
+  const ROWS = 9;
   const COLS = 5;
   const RESULTS_PAGE = 120;
   const STATES: TTileState[] = ["absent", "present", "correct"];
@@ -170,6 +175,7 @@ const KEY_ROWS = ["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"]; // cspell:disable-line
   const results = element<HTMLUListElement>("#results");
   const showAllButton = element<HTMLButtonElement>("#show-all");
   const fileInput = element<HTMLInputElement>("#import-file");
+  const boardChoice = element<HTMLElement>("#board-choice");
   const rowEls = [...board.querySelectorAll<HTMLElement>(".board-row")];
   const tileEls = [...board.querySelectorAll<HTMLButtonElement>(".tile")];
   const keyEls = [...keyboard.querySelectorAll<HTMLButtonElement>(".key")];
@@ -304,7 +310,7 @@ const KEY_ROWS = ["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"]; // cspell:disable-line
 
   const typeLetter = (letter: string): void => {
     if (tiles.length >= ROWS * COLS) {
-      announce("All six guesses are filled.");
+      announce("All nine guesses are filled.");
       return;
     }
     const col = tiles.length % COLS;
@@ -357,6 +363,7 @@ const KEY_ROWS = ["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"]; // cspell:disable-line
   element<HTMLButtonElement>("#clear").addEventListener("click", () => {
     tiles = [];
     showMessage("");
+    boardChoice.hidden = true;
     update();
     announce("Cleared.", 0);
   });
@@ -496,11 +503,42 @@ const KEY_ROWS = ["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"]; // cspell:disable-line
     return ctx.getImageData(0, 0, canvas.width, canvas.height);
   };
 
+  const importBoard = (board: TBoard, note = ""): void => {
+    boardChoice.hidden = true;
+    tiles = board.rows.flat().slice(0, ROWS * COLS);
+    showMessage(note);
+    update();
+    const count = board.rows.length;
+    announce(
+      `${note} Imported ${count} ${count === 1 ? "guess" : "guesses"}. ${summary.textContent}`,
+      0,
+    );
+  };
+
+  /** Offers a button for each board, for a Quordle screenshot with several left to solve. */
+  const chooseBoard = (choices: [TBoard, number][]): void => {
+    showMessage("");
+    const group = boardChoice.querySelector("[role=group]")!;
+    group.replaceChildren(
+      ...choices.map(([board, index]) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "button pressable";
+        button.textContent = `Board ${index + 1}`;
+        button.addEventListener("click", () => importBoard(board));
+        return button;
+      }),
+    );
+    boardChoice.hidden = false;
+    group.querySelector("button")?.focus();
+  };
+
   const importScreenshot = async (blob: Blob): Promise<void> => {
+    boardChoice.hidden = true;
     showMessage("Reading screenshot…");
-    let rows: TTile[][];
+    let boards: TBoard[];
     try {
-      rows = readWordleScreenshot(await readImage(blob));
+      boards = readScreenshot(await readImage(blob));
     } catch (error) {
       showMessage(
         error instanceof ScreenshotError
@@ -509,14 +547,25 @@ const KEY_ROWS = ["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"]; // cspell:disable-line
       );
       return;
     }
-    tiles = rows.flat().slice(0, ROWS * COLS);
-    showMessage("");
-    update();
-    const count = rows.length;
-    announce(
-      `Imported ${count} ${count === 1 ? "guess" : "guesses"}. ${summary.textContent}`,
-      0,
-    );
+    if (boards.length === 1) {
+      importBoard(boards[0]!);
+      return;
+    }
+    // Quordle: only the boards still being solved are worth importing.
+    const open = boards
+      .map((board, index): [TBoard, number] => [board, index])
+      .filter(([board]) => !board.solved);
+    if (open.length === 0) {
+      showMessage("Every board in that screenshot is already solved.");
+    } else if (open.length === 1) {
+      const [board, index] = open[0]!;
+      importBoard(
+        board,
+        `Imported board ${index + 1}, the only one left to solve.`,
+      );
+    } else {
+      chooseBoard(open);
+    }
   };
 
   element<HTMLButtonElement>("#import").addEventListener("click", () => {
@@ -655,6 +704,23 @@ const KEY_ROWS = ["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"]; // cspell:disable-line
 
     & + .hint {
       margin-block-start: -0.5rem;
+    }
+  }
+
+  .board-choice {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 1rem;
+
+    &[hidden] {
+      display: none;
+    }
+
+    & > div {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
     }
   }
 
