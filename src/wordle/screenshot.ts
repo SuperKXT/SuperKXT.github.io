@@ -188,8 +188,8 @@ const rgb = (hex: string): TRgb => [
 
 // Each palette lists the colours that matter in one game and theme, plus the
 // page's background and letters as class 0, so a pixel takes the class of the
-// nearest listed colour. Wordle's palettes include the high-contrast
-// (colour-blind) present/correct colours.
+// nearest listed colour. Each palette includes its game's colour-blind
+// (high-contrast) present/correct colours.
 const PALETTES: [number, TRgb][][] = [
   // Wordle, light.
   [
@@ -219,7 +219,9 @@ const PALETTES: [number, TRgb][][] = [
     [0, rgb("000000")],
     [ABSENT, rgb("e4e4e7")],
     [PRESENT, rgb("ffcc00")],
+    [PRESENT, rgb("60a5fa")],
     [CORRECT, rgb("00cc88")],
+    [CORRECT, rgb("fb923c")],
     [UNUSED_KEY, rgb("f4f4f5")],
     [UNUSED_KEY, rgb("d4d4d8")],
     [UNUSED_KEY, rgb("d1d5db")],
@@ -234,7 +236,9 @@ const PALETTES: [number, TRgb][][] = [
     [0, rgb("131824")],
     [ABSENT, rgb("3f3f46")],
     [PRESENT, rgb("ffcc00")],
+    [PRESENT, rgb("60a5fa")],
     [CORRECT, rgb("00cc88")],
+    [CORRECT, rgb("fb923c")],
     [UNUSED_KEY, rgb("6b7280")],
     [UNUSED_KEY, rgb("9ca3af")],
     [UNUSED_KEY, rgb("155e75")],
