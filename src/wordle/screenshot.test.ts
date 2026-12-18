@@ -1,6 +1,7 @@
 /**
  * Reads real screenshots from screenshot-fixtures/, plus variants of each:
- * cropped to some of its boards, shrunk, enlarged and saved as a lossy JPEG.
+ * cropped to some of its boards, shrunk, enlarged, saved as a lossy JPEG and
+ * with its colours shifted the ways a phone or photo app might shift them.
  * The expected guesses were taken from each game's own accessibility labels.
  */
 import { describe, expect, test } from "vitest";
@@ -67,13 +68,62 @@ const FIXTURES: TFixture[] = [
 ];
 // cspell:enable
 
+type TRgbShift = (r: number, g: number, b: number) => [number, number, number];
+
+const toLinear = (v: number): number => {
+  const c = v / 255;
+  return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+};
+const fromLinear = (c: number): number => {
+  const v = Math.min(1, Math.max(0, c));
+  return 255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055);
+};
+
+/**
+ * sRGB colours stored as Display P3 values and read back as sRGB, as when a
+ * phone saves a screenshot in its display's colour space and the tag is lost
+ * on the way. Greys keep their place; saturated colours move the most.
+ */
+const p3MixUp: TRgbShift = (r, g, b) => {
+  const [lr, lg, lb] = [toLinear(r), toLinear(g), toLinear(b)];
+  return [
+    fromLinear(0.8225 * lr + 0.1774 * lg),
+    fromLinear(0.0332 * lr + 0.9669 * lg),
+    fromLinear(0.0171 * lr + 0.0724 * lg + 0.9108 * lb),
+  ];
+};
+
+/** A gamma curve, as from a photo app's brightness or contrast edit. */
+const darker: TRgbShift = (r, g, b) =>
+  [r, g, b].map((v) => 255 * (v / 255) ** 1.3) as [number, number, number];
+
+/** A saturation boost, as from a "vivid" display mode or photo filter. */
+const vivid: TRgbShift = (r, g, b) => {
+  const luma = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return [r, g, b].map((v) => luma + (v - luma) * 1.4) as [number, number, number];
+};
+
 /** Each way a screenshot is altered before reading it. */
-const VARIANTS: { name: string; scale: number; jpeg?: number }[] = [
+const VARIANTS: { name: string; scale: number; jpeg?: number; shift?: TRgbShift }[] = [
   { name: "as is", scale: 1 },
   { name: "shrunk", scale: 0.6 },
   { name: "enlarged", scale: 2 },
   { name: "as a JPEG", scale: 1, jpeg: 0.6 },
+  { name: "with a P3 colour mix-up", scale: 1, shift: p3MixUp },
+  { name: "with a P3 colour mix-up, as a JPEG", scale: 1, jpeg: 0.6, shift: p3MixUp },
+  { name: "darkened", scale: 1, shift: darker },
+  { name: "more saturated", scale: 1, shift: vivid },
 ];
+
+const shiftColours = (image: ImageData, shift: TRgbShift): void => {
+  const { data } = image;
+  for (let i = 0; i < data.length; i += 4) {
+    const [r, g, b] = shift(data[i]!, data[i + 1]!, data[i + 2]!);
+    data[i] = Math.round(r);
+    data[i + 1] = Math.round(g);
+    data[i + 2] = Math.round(b);
+  }
+};
 
 const loadBitmap = async (file: string): Promise<ImageBitmap> => {
   const response = await fetch(new URL(`./screenshot-fixtures/${file}`, import.meta.url));
@@ -92,6 +142,11 @@ const render = async (
   const context = canvas.getContext("2d")!;
   context.imageSmoothingQuality = "high";
   context.drawImage(bitmap, rect.x, rect.y, rect.width, rect.height, 0, 0, width, height);
+  if (variant.shift) {
+    const image = context.getImageData(0, 0, width, height);
+    shiftColours(image, variant.shift);
+    context.putImageData(image, 0, 0);
+  }
   if (variant.jpeg !== undefined) {
     const blob = await canvas.convertToBlob({ type: "image/jpeg", quality: variant.jpeg });
     context.drawImage(await createImageBitmap(blob), 0, 0);

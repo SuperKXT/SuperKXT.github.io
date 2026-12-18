@@ -1,7 +1,10 @@
 /**
  * Reads the guesses out of a screenshot of Wordle or Quordle, entirely
- * locally. Tile colours are matched against each game's palette, and the
- * palette that finds the most guesses wins. Letters are recognised by
+ * locally. Tiles are found by shape, not by colour: the image is split into
+ * regions of similar colour, and a board's row is five equal boxes in a row.
+ * Each tile's state then comes from its hue, so screenshots whose colours
+ * were shifted by a colour profile, a display mode or a photo app still
+ * read. Letters are recognised by
  * comparing each tile's glyph with a labelled alphabet: the screenshot's own
  * on-screen keyboard when it has Wordle's (its QWERTY layout is fixed, so it
  * gives the right font and scale), otherwise the alphabet drawn in similar
@@ -167,90 +170,17 @@ const getDrawnAlphabet = (): TGlyph[][] => {
 
 type TRgb = readonly [number, number, number];
 
-// Pixel classes. 0 is "nothing we care about".
-const ABSENT = 1;
-const PRESENT = 2;
-const CORRECT = 3;
-/** Wordle's unused keys, or an empty tile: never a guess. */
-const UNUSED_KEY = 4;
-
-const STATE_BY_CLASS: Record<number, TTileState> = {
-  [ABSENT]: "absent",
-  [PRESENT]: "present",
-  [CORRECT]: "correct",
-};
-
-const rgb = (hex: string): TRgb => [
-  Number.parseInt(hex.slice(0, 2), 16),
-  Number.parseInt(hex.slice(2, 4), 16),
-  Number.parseInt(hex.slice(4, 6), 16),
-];
-
-// Each palette lists the colours that matter in one game and theme, plus the
-// page's background and letters as class 0, so a pixel takes the class of the
-// nearest listed colour. Each palette includes its game's colour-blind
-// (high-contrast) present/correct colours.
-const PALETTES: [number, TRgb][][] = [
-  // Wordle, light.
-  [
-    [0, rgb("ffffff")],
-    [ABSENT, rgb("787c7e")],
-    [PRESENT, rgb("c9b458")],
-    [PRESENT, rgb("85c0f9")],
-    [CORRECT, rgb("6aaa64")],
-    [CORRECT, rgb("f5793a")],
-    [UNUSED_KEY, rgb("d3d6da")],
-  ],
-  // Wordle, dark.
-  [
-    [0, rgb("121213")],
-    [0, rgb("ffffff")],
-    [ABSENT, rgb("3a3a3c")],
-    [PRESENT, rgb("b59f3b")],
-    [PRESENT, rgb("85c0f9")],
-    [CORRECT, rgb("538d4e")],
-    [CORRECT, rgb("f5793a")],
-    [UNUSED_KEY, rgb("818384")],
-  ],
-  // Quordle, light. Its absent grey is close to its empty tiles, the row
-  // being typed and its keyboard, so those are listed to keep them apart.
-  [
-    [0, rgb("ffffff")],
-    [0, rgb("000000")],
-    [ABSENT, rgb("e4e4e7")],
-    [PRESENT, rgb("ffcc00")],
-    [PRESENT, rgb("60a5fa")],
-    [CORRECT, rgb("00cc88")],
-    [CORRECT, rgb("fb923c")],
-    [UNUSED_KEY, rgb("f4f4f5")],
-    [UNUSED_KEY, rgb("d4d4d8")],
-    [UNUSED_KEY, rgb("d1d5db")],
-    [UNUSED_KEY, rgb("dbeafe")],
-  ],
-  // Quordle, dark.
-  [
-    [0, rgb("000000")],
-    [0, rgb("1f2937")],
-    [0, rgb("111827")],
-    [0, rgb("18181b")],
-    [0, rgb("131824")],
-    [ABSENT, rgb("3f3f46")],
-    [PRESENT, rgb("ffcc00")],
-    [PRESENT, rgb("60a5fa")],
-    [CORRECT, rgb("00cc88")],
-    [CORRECT, rgb("fb923c")],
-    [UNUSED_KEY, rgb("6b7280")],
-    [UNUSED_KEY, rgb("9ca3af")],
-    [UNUSED_KEY, rgb("155e75")],
-  ],
-];
-
-/** Max squared RGB distance for a pixel to count as a palette colour (allows for JPEG noise). */
-const COLOR_TOLERANCE = 30 ** 2;
 const KEYBOARD_ROWS = ["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"] as const;
 
+/**
+ * Max squared RGB distance from a pixel to the average colour of the region
+ * it joins. Wide enough for JPEG noise, narrow enough to keep Quordle's pale
+ * grey tiles apart from its white page.
+ */
+const SAME_REGION = 22 ** 2;
+
+/** A region of similar colour: its bounding box, pixel count and average colour. */
 type TComponent = {
-  cls: number;
   x0: number;
   y0: number;
   x1: number;
@@ -259,43 +189,77 @@ type TComponent = {
   bg: TRgb;
 };
 
-const width = (c: TTileBox): number => c.x1 - c.x0 + 1;
-const height = (c: TTileBox): number => c.y1 - c.y0 + 1;
+type TBox = { x0: number; y0: number; x1: number; y1: number };
+
+const width = (c: TBox): number => c.x1 - c.x0 + 1;
+const height = (c: TBox): number => c.y1 - c.y0 + 1;
 const centerY = (c: TComponent): number => (c.y0 + c.y1) / 2;
 const median = (values: number[]): number => {
   const sorted = values.toSorted((a, b) => a - b);
   return sorted[Math.floor(sorted.length / 2)] ?? 0;
 };
+const colorDistance = (a: TRgb, b: TRgb): number =>
+  Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
-const classifyPixels = (image: TImage, palette: [number, TRgb][]): Uint8Array => {
-  const { data } = image;
-  const classes = new Uint8Array(image.width * image.height);
-  for (let i = 0; i < classes.length; i++) {
-    const r = data[i * 4]!;
-    const g = data[i * 4 + 1]!;
-    const b = data[i * 4 + 2]!;
-    let best = COLOR_TOLERANCE;
-    for (const [cls, [pr, pg, pb]] of palette) {
-      const d = (r - pr) ** 2 + (g - pg) ** 2 + (b - pb) ** 2;
-      if (d <= best) {
-        best = d;
-        classes[i] = cls;
+const isFilled = (c: TComponent): boolean =>
+  c.count / (width(c) * height(c)) > 0.5;
+
+const encloses = (o: TComponent, c: TComponent): boolean =>
+  o.x0 <= c.x0 && o.y0 <= c.y0 && o.x1 >= c.x1 && o.y1 >= c.y1;
+
+/**
+ * Joins regions of one colour whose boxes partly overlap: one tile that JPEG
+ * noise around its letter cut in two. Not one inside the other, which would
+ * join a white key to a white page.
+ */
+const mergeSplitRegions = (components: TComponent[]): void => {
+  for (let i = 0; i < components.length; i++) {
+    for (let j = i + 1; j < components.length; j++) {
+      const a = components[i]!;
+      const b = components[j]!;
+      const overlap = a.x0 <= b.x1 && b.x0 <= a.x1 && a.y0 <= b.y1 && b.y0 <= a.y1;
+      if (
+        !overlap ||
+        encloses(a, b) ||
+        encloses(b, a) ||
+        colorDistance(a.bg, b.bg) ** 2 > SAME_REGION
+      ) {
+        continue;
       }
+      const count = a.count + b.count;
+      components[i] = {
+        x0: Math.min(a.x0, b.x0),
+        y0: Math.min(a.y0, b.y0),
+        x1: Math.max(a.x1, b.x1),
+        y1: Math.max(a.y1, b.y1),
+        count,
+        bg: [0, 1, 2].map((ch) => (a.bg[ch]! * a.count + b.bg[ch]! * b.count) / count) as [
+          number,
+          number,
+          number,
+        ],
+      };
+      components.splice(j, 1);
+      // The grown box may now overlap a region already passed over.
+      j = i;
     }
   }
-  return classes;
 };
 
-/** 4-connected regions of a single pixel class, ignoring specks. */
-const findComponents = (image: TImage, classes: Uint8Array): TComponent[] => {
+/**
+ * Splits the image into 4-connected regions of similar colour, whatever the
+ * colours are, ignoring specks. Each region grows while a neighbour is close
+ * to the region's average so far, so antialiased edges don't bridge a tile
+ * into the page around it.
+ */
+const findComponents = (image: TImage): TComponent[] => {
   const { width: w, height: h, data } = image;
-  const seen = new Uint8Array(classes.length);
-  const stack = new Int32Array(classes.length);
+  const seen = new Uint8Array(w * h);
+  const stack = new Int32Array(w * h);
   const components: TComponent[] = [];
 
-  for (let start = 0; start < classes.length; start++) {
-    const cls = classes[start]!;
-    if (cls === 0 || seen[start]) continue;
+  for (let start = 0; start < seen.length; start++) {
+    if (seen[start]) continue;
     let top = 0;
     stack[top++] = start;
     seen[start] = 1;
@@ -319,8 +283,16 @@ const findComponents = (image: TImage, classes: Uint8Array): TComponent[] => {
       r += data[i * 4]!;
       g += data[i * 4 + 1]!;
       b += data[i * 4 + 2]!;
+      const mr = r / count;
+      const mg = g / count;
+      const mb = b / count;
       const visit = (n: number): void => {
-        if (!seen[n] && classes[n] === cls) {
+        if (seen[n]) return;
+        const d =
+          (data[n * 4]! - mr) ** 2 +
+          (data[n * 4 + 1]! - mg) ** 2 +
+          (data[n * 4 + 2]! - mb) ** 2;
+        if (d <= SAME_REGION) {
           seen[n] = 1;
           stack[top++] = n;
         }
@@ -330,38 +302,37 @@ const findComponents = (image: TImage, classes: Uint8Array): TComponent[] => {
       if (y > 0) visit(i - w);
       if (y < h - 1) visit(i + w);
     }
-    if (x1 - x0 < 10 || y1 - y0 < 10) continue;
-    components.push({
-      cls,
-      x0,
-      y0,
-      x1,
-      y1,
-      count,
-      bg: [r / count, g / count, b / count],
-    });
+    // A pixel a region turned down can still start or join another region.
+    if (x1 - x0 < 10 || y1 - y0 < 10) {
+      continue;
+    }
+    components.push({ x0, y0, x1, y1, count, bg: [r / count, g / count, b / count] });
   }
-  // Drop regions enclosed by another of the same colour, such as the hole in
-  // a key's "O" on a high-density screenshot, which is big enough to pass for
-  // a key itself. Only the same colour: an enlarged screenshot blurs each
-  // tile's edge into a thin ring of another colour around it.
+  mergeSplitRegions(components);
+
+  // Drop regions inside a filled box not much bigger, such as a key's letter
+  // or the hole in its "O", which would otherwise count as keys themselves.
+  // Not inside anything bigger: a Quordle board, or the page, can be one
+  // region that encloses every tile.
+  const boxes = components.filter(isFilled);
   return components.filter(
     (c) =>
-      !components.some(
+      !boxes.some(
         (o) =>
           o !== c &&
-          o.cls === c.cls &&
           o.x0 < c.x0 &&
           o.y0 < c.y0 &&
           o.x1 > c.x1 &&
-          o.y1 > c.y1,
+          o.y1 > c.y1 &&
+          width(o) < width(c) * 4 &&
+          height(o) < height(c) * 4,
       ),
   );
 };
 
 /** Groups components into horizontal rows, each sorted left to right. */
-const groupRows = (components: TComponent[]): TComponent[][] => {
-  const rows: TComponent[][] = [];
+const groupRows = <T extends TComponent>(components: T[]): T[][] => {
+  const rows: T[][] = [];
   for (const c of components.toSorted((a, b) => centerY(a) - centerY(b))) {
     const row = rows.at(-1);
     if (row && Math.abs(centerY(c) - centerY(row[0]!)) < height(c) * 0.4) {
@@ -374,40 +345,175 @@ const groupRows = (components: TComponent[]): TComponent[][] => {
   return rows;
 };
 
-const isFilled = (c: TComponent): boolean =>
-  c.count / (width(c) * height(c)) > 0.5;
-
-/** Finds every run of five evenly spaced, equally sized tiles in a row. */
-const findTileRuns = (row: TComponent[]): TComponent[][] => {
-  const runs: TComponent[][] = [];
-  for (let i = 0; i + 5 <= row.length; ) {
-    const run = row.slice(i, i + 5);
-    const size = median(run.map(width));
-    const sameSize = run.every((c) => Math.abs(width(c) - size) < size * 0.12);
-    const adjacent = run.every(
-      (c, j) => j === 0 || c.x0 - run[j - 1]!.x1 < size * 0.4,
-    );
-    if (sameSize && adjacent) {
-      runs.push(run);
-      i += 5;
-    } else {
-      i++;
+/**
+ * A box's typical colour: the median of each channel over its middle, so a
+ * letter covering less than half of it doesn't count.
+ */
+const medianColor = (image: TImage, box: TBox): TRgb => {
+  const inset = Math.round(Math.min(width(box), height(box)) * 0.15);
+  const channels: number[][] = [[], [], []];
+  for (let y = box.y0 + inset; y <= box.y1 - inset; y++) {
+    for (let x = box.x0 + inset; x <= box.x1 - inset; x++) {
+      const i = (y * image.width + x) * 4;
+      for (let ch = 0; ch < 3; ch++) channels[ch]!.push(image.data[i + ch]!);
     }
+  }
+  return channels.map(median) as [number, number, number];
+};
+
+/**
+ * Every chain of exactly five evenly spaced, equally sized boxes in a row: a
+ * row of one board. Quordle's boards sit further apart than their tiles, and
+ * a chain of more is a keyboard row. Anything else in between, such as a
+ * letter's hole or a speck of JPEG noise, is skipped. One tile missing from
+ * the middle of a chain, such as one JPEG noise cut in two around its letter,
+ * is put back where its neighbours say it is.
+ */
+const findTileRuns = (image: TImage, row: TComponent[]): TComponent[][] => {
+  const runs: TComponent[][] = [];
+  const used = new Set<TComponent>();
+  // Height is looser: JPEG noise can eat a short Quordle tile's top and bottom.
+  const similar = (a: number, b: number, tolerance: number): boolean =>
+    Math.abs(a - b) < b * tolerance;
+  for (const first of row) {
+    if (used.has(first)) continue;
+    const chain = [first];
+    let filled = false;
+    for (;;) {
+      const prev = chain.at(-1)!;
+      // The widest so far: noise can shave a tile's edge, never add to it.
+      const size = Math.max(...chain.map(width));
+      const sameShape = (c: TComponent): boolean =>
+        !used.has(c) &&
+        c.x0 > prev.x1 &&
+        similar(width(c), size, 0.15) &&
+        similar(height(c), height(prev), 0.25);
+      const next = row.find((c) => sameShape(c) && c.x0 - prev.x1 < size * 0.4);
+      if (next) {
+        chain.push(next);
+        continue;
+      }
+      // A gap of one tile and two of the chain's spaces: one tile missing.
+      const spacing = chain.length > 1 ? chain[1]!.x0 - chain[0]!.x1 - 1 : undefined;
+      const spaceBefore = (c: TComponent): number => (c.x0 - prev.x1 - 1 - size) / 2;
+      const after =
+        filled || chain.length > 3
+          ? undefined
+          : row.find(
+              (c) =>
+                sameShape(c) &&
+                spaceBefore(c) >= 0 &&
+                spaceBefore(c) < size * 0.4 &&
+                (spacing === undefined ||
+                  Math.abs(spaceBefore(c) - spacing) <= Math.max(2, size * 0.1)),
+            );
+      if (!after) break;
+      const space = Math.round(spaceBefore(after));
+      const box = {
+        x0: prev.x1 + 1 + space,
+        x1: prev.x1 + space + size,
+        y0: Math.min(prev.y0, after.y0),
+        y1: Math.max(prev.y1, after.y1),
+      };
+      chain.push({ ...box, count: width(box) * height(box), bg: medianColor(image, box) }, after);
+      filled = true;
+    }
+    if (chain.length < 2) continue;
+    for (const c of chain) used.add(c);
+    if (chain.length === 5) runs.push(chain);
   }
   return runs;
 };
 
+/** The hue of a colour in degrees, and its chroma (0 for a grey). */
+const hueOf = ([r, g, b]: TRgb): { hue: number; chroma: number } => {
+  const max = Math.max(r, g, b);
+  const chroma = max - Math.min(r, g, b);
+  if (chroma === 0) return { hue: 0, chroma };
+  const sector =
+    max === r ? (g - b) / chroma : max === g ? 2 + (b - r) / chroma : 4 + (r - g) / chroma;
+  return { hue: (sector * 60 + 360) % 360, chroma };
+};
+
+/** Least chroma for a tile to count as coloured rather than grey. */
+const MIN_CHROMA = 40;
+
 /**
- * The boards of guesses, in reading order: one for Wordle, up to four for
- * Quordle. Each is its rows of five tiles, top to bottom.
+ * A coloured tile's state from its hue alone, so a shift in the screenshot's
+ * colours doesn't matter: green or (colour-blind) orange is correct, yellow
+ * or (colour-blind) blue is present. Undefined for greys and other colours.
  */
-const findBoards = (components: TComponent[]): TComponent[][][] => {
-  const tiles = components.filter((c) => {
+const stateByHue = (color: TRgb): TTileState | undefined => {
+  const { hue, chroma } = hueOf(color);
+  if (chroma < MIN_CHROMA) return undefined;
+  if (hue >= 8 && hue < 38) return "correct";
+  if (hue >= 38 && hue < 70) return "present";
+  if (hue >= 70 && hue < 180) return "correct";
+  if (hue >= 180 && hue < 260) return "present";
+  return undefined;
+};
+
+/** A tile in a row of five, with its letter if it has one. */
+type TFoundTile = TComponent & { glyph: TGlyph | undefined; state: TTileState | undefined };
+
+/** How far a grey tile may be from the absent grey learned from the screenshot. */
+const ABSENT_TOLERANCE = 14;
+
+/**
+ * Decides each tile's state. Coloured tiles go by hue. A grey tile is absent
+ * if it has a letter and is the screenshot's absent grey: every absent tile
+ * shares one colour, however the screenshot's colours were shifted, so that
+ * grey is read off the rows that also have coloured tiles. That keeps out
+ * Wordle's typed but unsubmitted row, which is the page's colour, and
+ * Quordle's empty tiles, which have no letter.
+ */
+const classifyTiles = (runs: TFoundTile[][], page: TRgb): void => {
+  for (const tile of runs.flat()) {
+    tile.state = tile.glyph ? stateByHue(tile.bg) : undefined;
+  }
+  const isGreyLetter = (tile: TFoundTile): boolean =>
+    tile.glyph !== undefined && hueOf(tile.bg).chroma < MIN_CHROMA;
+  let greys = runs
+    .filter((run) => run.some((tile) => tile.state))
+    .flat()
+    .filter(isGreyLetter);
+  // A screenshot whose every guess is all grey: any grey unlike the page.
+  if (greys.length === 0) {
+    greys = runs
+      .flat()
+      .filter((tile) => isGreyLetter(tile) && colorDistance(tile.bg, page) > ABSENT_TOLERANCE);
+  }
+  if (greys.length === 0) return;
+  const absent: TRgb = [0, 1, 2].map((ch) => median(greys.map((tile) => tile.bg[ch]!))) as [
+    number,
+    number,
+    number,
+  ];
+  for (const tile of runs.flat()) {
+    if (!tile.state && isGreyLetter(tile) && colorDistance(tile.bg, absent) <= ABSENT_TOLERANCE) {
+      tile.state = "absent";
+    }
+  }
+};
+
+/**
+ * The boards of submitted guesses, in reading order: one for Wordle, up to
+ * four for Quordle. Each is its rows of five tiles, top to bottom.
+ */
+const findBoards = (image: TImage, components: TComponent[]): TFoundTile[][][] => {
+  const candidates = components.filter((c) => {
     const aspect = height(c) / width(c);
     // Wordle's tiles are square; Quordle's are wider than they are tall.
-    return c.cls !== UNUSED_KEY && aspect > 0.45 && aspect < 1.18 && isFilled(c);
+    return aspect > 0.45 && aspect < 1.18 && isFilled(c);
   });
-  const runs = groupRows(tiles).flatMap(findTileRuns);
+  const allRuns: TFoundTile[][] = groupRows(candidates)
+    .flatMap((row) => findTileRuns(image, row))
+    .map((run) =>
+      run.map((c) => ({ ...c, glyph: extractGlyph(image, c), state: undefined })),
+    );
+  const page = components.reduce((a, b) => (b.count > a.count ? b : a)).bg;
+  classifyTiles(allRuns, page);
+  const runs = allRuns.filter((run) => run.every((tile) => tile.state));
   if (runs.length === 0) return [];
   const size = median(runs.map((run) => width(run[0]!)));
   // Drop runs of another size, such as stray matches in the page around.
@@ -415,16 +521,16 @@ const findBoards = (components: TComponent[]): TComponent[][][] => {
 
   // Runs that start at the same x form a column of boards; a gap of more
   // than a row splits a column into boards.
-  const columns: TComponent[][][] = [];
+  const columns: TFoundTile[][][] = [];
   for (const run of sized.toSorted((a, b) => a[0]!.x0 - b[0]!.x0)) {
     const column = columns.find((col) => Math.abs(col[0]![0]!.x0 - run[0]!.x0) < size * 0.3);
     if (column) column.push(run);
     else columns.push([run]);
   }
-  const boards: TComponent[][][] = [];
+  const boards: TFoundTile[][][] = [];
   for (const column of columns) {
     column.sort((a, b) => a[0]!.y0 - b[0]!.y0);
-    let board: TComponent[][] = [];
+    let board: TFoundTile[][] = [];
     for (const run of column) {
       const last = board.at(-1);
       if (last && run[0]!.y0 - last[0]!.y0 > size * 1.6) {
@@ -511,21 +617,11 @@ export type TBoard = { rows: TTile[][]; solved: boolean };
  * per board shown for Quordle, in reading order.
  */
 export const readScreenshot = (image: TImage): TBoard[] => {
-  let found: { components: TComponent[]; boards: TComponent[][][] } | undefined;
-  let foundRows = 0;
-  for (const palette of PALETTES) {
-    const components = findComponents(image, classifyPixels(image, palette));
-    const boards = findBoards(components);
-    const rows = boards.reduce((sum, board) => sum + board.length, 0);
-    if (rows > foundRows) {
-      found = { components, boards };
-      foundRows = rows;
-    }
-  }
-  if (!found) {
+  const components = findComponents(image);
+  const boards = components.length > 0 ? findBoards(image, components) : [];
+  if (boards.length === 0) {
     throw new ScreenshotError("Couldn't find any submitted guesses in the image.");
   }
-  const { components, boards } = found;
 
   // Each letter's labelled glyphs: the keyboard's one, or one per font.
   const keyboard = findKeyboard(components);
@@ -537,13 +633,11 @@ export const readScreenshot = (image: TImage): TBoard[] => {
       })
     : getDrawnAlphabet();
 
-  const tileCosts = (tile: TComponent): number[] => {
-    const glyph = extractGlyph(image, tile);
-    if (!glyph) throw new ScreenshotError("Couldn't read a letter in the grid.");
-    return templates.map((glyphs) =>
-      Math.min(...glyphs.map((template) => glyphDistance(glyph, template))),
+  // Every submitted tile has a glyph: findBoards only keeps those.
+  const tileCosts = (tile: TFoundTile): number[] =>
+    templates.map((glyphs) =>
+      Math.min(...glyphs.map((template) => glyphDistance(tile.glyph!, template))),
     );
-  };
 
   // Every Quordle board shows the same guesses until it is solved, so row r
   // of each board is the same word: read it from all of them at once.
@@ -560,7 +654,7 @@ export const readScreenshot = (image: TImage): TBoard[] => {
 
   return boards.map((board) => {
     const rows = board.map((row, r) =>
-      row.map((tile, i) => ({ letter: words[r]![i]!, state: STATE_BY_CLASS[tile.cls]! })),
+      row.map((tile, i) => ({ letter: words[r]![i]!, state: tile.state! })),
     );
     return {
       rows,

@@ -533,18 +533,44 @@ const KEY_ROWS = ["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"]; // cspell:disable-line
     group.querySelector("button")?.focus();
   };
 
+  /**
+   * What the page received, for bug reports: file type and size, pixel size,
+   * and the most common colours (rounded to steps of 8).
+   */
+  const describeImage = (blob: Blob, image?: ImageData): string => {
+    const parts = [blob.type || "unknown type", `${Math.round(blob.size / 1024)} KB`];
+    if (image) {
+      parts.push(`${image.width}×${image.height}`);
+      const counts = new Map<number, number>();
+      const { data } = image;
+      for (let i = 0; i < data.length; i += 16) {
+        const key = ((data[i]! >> 3) << 10) | ((data[i + 1]! >> 3) << 5) | (data[i + 2]! >> 3);
+        counts.set(key, (counts.get(key) ?? 0) + 1);
+      }
+      const hex = (key: number): string =>
+        [key >> 10, (key >> 5) & 31, key & 31]
+          .map((v) => (v << 3).toString(16).padStart(2, "0"))
+          .join("");
+      const top = [...counts].sort((a, b) => b[1] - a[1]).slice(0, 8);
+      parts.push(top.map(([key]) => `#${hex(key)}`).join(" "));
+    }
+    return parts.join(", ");
+  };
+
   const importScreenshot = async (blob: Blob): Promise<void> => {
     boardChoice.hidden = true;
     showMessage("Reading screenshot…");
     let boards: TBoard[];
+    let image: ImageData | undefined;
     try {
-      boards = readScreenshot(await readImage(blob));
+      image = await readImage(blob);
+      boards = readScreenshot(image);
     } catch (error) {
-      showMessage(
+      const message =
         error instanceof ScreenshotError
           ? error.message
-          : "Couldn't open that image.",
-      );
+          : `Couldn't open that image (${String(error)}).`;
+      showMessage(`${message} [${describeImage(blob, image)}]`);
       return;
     }
     if (boards.length === 1) {
