@@ -38,6 +38,14 @@ const QUORDLE_PRACTICE_CROPS = [
   { name: "board 4", rect: { x: 283, y: 488, width: 280, height: 485 }, boards: [3] },
 ];
 
+/** A Daily Classic on Merriam-Webster's Quordle, whose tiles are over twice as wide as tall. */
+const QUORDLE_MERRIAM_WEBSTER = [
+  ["ADIEU aaapa", "CHEAT aapap", "CRATE aaacp", "CARRY aaaac"],
+  ["ADIEU paaaa", "CHEAT caapa", "CRATE cppaa", "CARRY cpaca"],
+  ["ADIEU paapa", "CHEAT cappa", "CRATE capac", "CARRY ccaaa"],
+  ["ADIEU apcaa", "CHEAT aaaaa", "CRATE aaaaa", "CARRY aaaaa"],
+];
+
 const WORDLE = ["CRANE aapaa", "SLOTH apaaa", "DUMPY apapp", "PULLY pppap"];
 const WORDLE_GRID = { name: "grid", rect: { x: 130, y: 580, width: 345, height: 280 }, boards: [0] };
 
@@ -65,6 +73,11 @@ const FIXTURES: TFixture[] = [
   },
   { file: "quordle-light-colorblind.png", boards: QUORDLE_PRACTICE, crops: QUORDLE_PRACTICE_CROPS },
   { file: "quordle-dark-colorblind.png", boards: QUORDLE_PRACTICE, crops: QUORDLE_PRACTICE_CROPS },
+  {
+    file: "quordle-dark-merriam-webster.png",
+    boards: QUORDLE_MERRIAM_WEBSTER,
+    crops: [{ name: "board 2", rect: { x: 505, y: 285, width: 475, height: 475 }, boards: [1] }],
+  },
 ];
 // cspell:enable
 

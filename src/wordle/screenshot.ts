@@ -503,8 +503,9 @@ const classifyTiles = (runs: TFoundTile[][], page: TRgb): void => {
 const findBoards = (image: TImage, components: TComponent[]): TFoundTile[][][] => {
   const candidates = components.filter((c) => {
     const aspect = height(c) / width(c);
-    // Wordle's tiles are square; Quordle's are wider than they are tall.
-    return aspect > 0.45 && aspect < 1.18 && isFilled(c);
+    // Wordle's tiles are square; Quordle's are wider than they are tall,
+    // over twice as wide on Merriam-Webster's site.
+    return aspect > 0.35 && aspect < 1.18 && isFilled(c);
   });
   const allRuns: TFoundTile[][] = groupRows(candidates)
     .flatMap((row) => findTileRuns(image, row))
