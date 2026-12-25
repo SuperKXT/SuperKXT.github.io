@@ -33,9 +33,10 @@ const earlierVersions = [
       <nav aria-label="About Saad">
         <ul role="list">
           <li>
+            {/* The slash matters: /resume used to redirect to the PDF, and browsers remember that. */}
             <a
               class="chip pressable"
-              href="/resume"
+              href="/resume/"
               style="view-transition-name: title-resume; view-transition-class: title"
             >
               Resume
