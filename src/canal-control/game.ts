@@ -6,8 +6,8 @@
 
 export const SIZE = 10;
 export const QUEUE_LENGTH = 5;
-/** How much faster the waves come while sped up. */
-export const SPEED_UP = 20;
+/** Time between waves while sped up, the same on every level. */
+export const FAST_WAVE_MS = 250;
 
 export type TSide = "n" | "e" | "s" | "w";
 /** Straights, a cross, and elbows named by the two sides they join. */
@@ -158,9 +158,14 @@ export class CanalGame {
     return Math.max(0, this.rules.required - this.filled);
   }
 
+  /** How many times faster than normal the waves are coming. */
+  private get pace() {
+    return this.fast ? this.rules.waveMs / FAST_WAVE_MS : 1;
+  }
+
   /** Real seconds until the next wave, at the current speed. */
   get secondsToWave() {
-    return Math.max(0, Math.ceil(this.waveLeft / (this.fast ? SPEED_UP : 1) / 1_000));
+    return Math.max(0, Math.ceil(this.waveLeft / this.pace / 1_000));
   }
 
   newGame() {
@@ -209,7 +214,7 @@ export class CanalGame {
   tick(ms: number): TEvent[] {
     const events: TEvent[] = [];
     if (this.phase !== "playing") return events;
-    this.waveLeft -= ms * (this.fast ? SPEED_UP : 1);
+    this.waveLeft -= ms * this.pace;
     while (this.phase === "playing" && this.waveLeft <= 0) {
       events.push(this.advance());
       this.waveLeft += this.rules.waveMs;
