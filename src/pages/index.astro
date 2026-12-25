@@ -31,11 +31,11 @@ const earlierVersions = [
 
     <div class="links">
       <nav aria-labelledby="profiles-title">
-        <h2 id="profiles-title">Elsewhere</h2>
+        <h2 id="profiles-title" class="piece">Elsewhere</h2>
         <ul role="list">
           {
-            profiles.map(({ href, label }) => (
-              <li>
+            profiles.map(({ href, label }, i) => (
+              <li class="piece" style={`--order: ${i + 1}`}>
                 <a class="chip pressable" href={href}>
                   {label}
                   <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -49,12 +49,16 @@ const earlierVersions = [
       </nav>
 
       <nav aria-labelledby="playground-title">
-        <h2 id="playground-title">Playground</h2>
+        <h2 id="playground-title" class="piece" style="--order: 2">Playground</h2>
         <ul role="list">
           {
             playground.map(({ href, label }) => (
               <li>
-                <a class="chip pressable" href={href}>
+                <a
+                  class="chip pressable"
+                  href={href}
+                  style={`view-transition-name: title-${href.slice(1)}; view-transition-class: title`}
+                >
                   {label}
                 </a>
               </li>
@@ -63,7 +67,7 @@ const earlierVersions = [
         </ul>
       </nav>
 
-      <p class="earlier">
+      <p class="earlier piece" style="--order: 5">
         Earlier versions of this site:{" "}
         {
           earlierVersions.map(({ href, label }, i) => (
@@ -101,18 +105,37 @@ const earlierVersions = [
        hidden: the logo is inline SVG, which never counts as the page's
        Largest Contentful Paint, so the links have to be visible from the
        first paint or the page has no LCP at all. */
-    animation: show-links 500ms ease-out 1500ms both;
+    --shown: 1;
+    transition:
+      --shown 500ms ease-out 1500ms,
+      translate 500ms ease-out 1500ms;
+
+    @starting-style {
+      --shown: 0.35;
+      translate: 0 10px;
+    }
 
     @media (prefers-reduced-motion: reduce) {
-      animation: none;
+      transition: none;
+    }
+
+    /* Each piece dims itself: a page transition lifts the links out of this
+       box, and would lose a dimming set on the box. */
+    & .chip {
+      opacity: var(--shown);
     }
   }
 
-  @keyframes show-links {
-    from {
-      opacity: 0.35;
-      translate: 0 10px;
-    }
+  /* Coming back from another page, the links are there from the start, so the
+     title has a solid link to turn into. */
+  :global(:root:active-view-transition) .links {
+    transition: none;
+  }
+
+  @property --shown {
+    syntax: "<number>";
+    inherits: true;
+    initial-value: 1;
   }
 
   nav {
@@ -126,7 +149,7 @@ const earlierVersions = [
       font-weight: 800;
       letter-spacing: 0.12em;
       text-transform: uppercase;
-      opacity: 0.75;
+      opacity: calc(0.75 * var(--shown));
     }
   }
 
@@ -172,7 +195,7 @@ const earlierVersions = [
   .earlier {
     margin-block-start: 1rem;
     font-size: 0.9em;
-    opacity: 0.8;
+    opacity: calc(0.8 * var(--shown));
 
     & a {
       padding-inline: 0.15em;

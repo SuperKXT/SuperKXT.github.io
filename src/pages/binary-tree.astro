@@ -13,14 +13,14 @@ const START = 12;
     <div class="wrap">
       <header>
         <h1>Balanced <span class="tag">Binary Tree</span></h1>
-        <p class="lede">
+        <p class="lede piece">
           Pick how many leaves the tree has. Every branch splits its leaves as
           evenly as it can, so the two sides of any node never differ by more
           than one.
         </p>
       </header>
 
-      <div class="panel">
+      <div class="panel piece" style="--order: 1">
         <div class="leaves">
           <label for="leaves">Leaves</label>
           <div class="stepper">
@@ -86,12 +86,12 @@ const START = 12;
       </div>
 
       <dl class="stats">
-        <div><dt>Leaves</dt><dd id="stat-leaves"></dd></div>
-        <div><dt>Depth</dt><dd id="stat-depth"></dd></div>
-        <div><dt>Nodes</dt><dd id="stat-nodes"></dd></div>
+        <div class="piece" style="--order: 2"><dt>Leaves</dt><dd id="stat-leaves"></dd></div>
+        <div class="piece" style="--order: 3"><dt>Depth</dt><dd id="stat-depth"></dd></div>
+        <div class="piece" style="--order: 4"><dt>Nodes</dt><dd id="stat-nodes"></dd></div>
       </dl>
 
-      <figure class="stage">
+      <figure class="stage piece" style="--order: 5">
         <svg id="drawing" role="img" aria-labelledby="drawing-label">
           <title id="drawing-label"></title>
           <g class="tree"></g>
@@ -101,7 +101,7 @@ const START = 12;
         </div>
       </figure>
 
-      <p class="credit">
+      <p class="credit piece" style="--order: 7">
         Started as a{" "}
         <a
           href="https://github.com/SuperKXT/code-challenges/tree/main/rendezvous-with-cassidoo/271"
