@@ -22,3 +22,6 @@ pnpm-debug.log*
 
 # test runner cache
 .vitest/
+
+# agent scratch files
+.scratch/

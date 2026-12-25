@@ -30,9 +30,17 @@ const earlierVersions = [
     <Logo />
 
     <div class="links">
-      <nav aria-labelledby="profiles-title">
-        <h2 id="profiles-title" class="piece">Elsewhere</h2>
+      <nav aria-label="About Saad">
         <ul role="list">
+          <li>
+            <a
+              class="chip pressable"
+              href="/resume"
+              style="view-transition-name: title-resume; view-transition-class: title"
+            >
+              Resume
+            </a>
+          </li>
           {
             profiles.map(({ href, label }, i) => (
               <li class="piece" style={`--order: ${i + 1}`}>

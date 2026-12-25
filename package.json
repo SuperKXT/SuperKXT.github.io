@@ -28,6 +28,7 @@
     }
   },
   "devDependencies": {
+    "@types/node": "26.6.12",
     "@vitest/browser-playwright": "5.1.2",
     "playwright": "1.66.0",
     "vitest": "5.1.2"
