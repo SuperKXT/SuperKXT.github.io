@@ -15,11 +15,27 @@ Saad Khan's personal site: Astro, static, no UI framework. Pushing `main` deploy
 - Every page in `src/pages/` uses `src/layouts/Layout.astro`, which owns the theme, the reset, the shared classes and the page transitions. Read its `<style is:global>` before styling anything.
 - Take colors from its variables (`--ink`, `--surface`, `--primary`…). They follow the theme through `light-dark()`. Purple is the only brand color. The bright fills (`--yellow`, `--green`) mark states in the games and the menu; they stay the same in both themes and take `--on-fill` text.
 - The look: `brutal` on `<main>`, 2px ink borders, hard offset shadows, `pressable` on anything you can press. The favicon is only a favicon; the logo is `src/components/Logo.astro`.
+- Follow the **Aesthetic** below when building a new page or updating an existing one.
 - Page transitions: a home page link named `title-<route>` turns into that page's `<h1>`, and elements with `piece` pop in by `--order`. A new page needs its link in `src/pages/index.astro` named this way.
 - Everything works without JavaScript or view transitions where it can, and with a keyboard. Give each new effect a reduced-motion path.
 - Game and parsing logic lives outside the page, free of the DOM (`src/canal-control/`, `src/binary-tree/`, `src/wordle/`).
 - A share image belongs in `src/assets/share/`, imported, so its URL changes with its contents.
 - Barlow loads in 400, 600, 700 and 800. Only the resume uses 600, so it is not preloaded.
+
+## Aesthetic
+
+Playful neo-brutalism: a tidy desk of stickers and board-game pieces on dotted paper. It should feel handmade, solid and fun to touch, and never like a template. The code holds the exact values: take them from the layout and the page most like yours. The resume is a quieter version, with its own rules below.
+
+- **Bold and flat**: thick ink outlines, solid fills, rounded corners, and hard shadows as if cut from card. No gradients for decoration, soft shadows or glassy effects.
+- **Depth means something**: what is raised can be pressed or holds a group together; what is flat is there to be read or filled in.
+- **Color is sparing**: ink on paper does most of the work, and purple marks what matters most. Bright colors carry meaning, never decoration, and never alone: a mark, a word or a line says the same thing. A page may add a color its subject calls for, as water does in Canal Control.
+- **Both themes are designed**: dark is the same desk at night, with purple shadows, not an inverted copy.
+- **Type is chunky and friendly**: heavy headings, buttons and numbers against plain body text. A page's title is big, often with part of it in a colored tag.
+- **Controls feel physical**: they lift to meet you and sink when pressed. Focus is as lively as hover, and feedback appears on the thing you touched.
+- **Motion is quick and springy**: things pop, drop and wiggle in answer to an action or a change, then settle. Longer flourishes are for rare moments, like the logo building itself or a finished level.
+- **Pages are roomy and focused**: one clear purpose, one main action, generous gaps, and the tool or game itself up front rather than an introduction to it.
+- **Drawings match the interface**: simple shapes with ink outlines and flat fills. The logo's diamonds and diagonals are the motif to reach for.
+- **Words are plain and warm**: short sentences that say what to do or what happened, with a little play where it fits ("Build the canal. Beat the water."). No marketing talk.
 
 ## Resume
 
