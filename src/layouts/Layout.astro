@@ -73,7 +73,11 @@ const titleName = isHome ? undefined : `title-${pathname.split("/")[1]}`;
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="generator" content={Astro.generator} />
-    <Font cssVariable="--font-barlow" preload />
+    <!-- 600 is only on the resume, so only that page fetches it. -->
+    <Font
+      cssVariable="--font-barlow"
+      preload={[{ weight: "400" }, { weight: "700" }, { weight: "800" }]}
+    />
     <slot name="head" />
     <!-- Hold the first paint until the page is parsed, so a page transition
          never starts without the title or reveals half a page. -->

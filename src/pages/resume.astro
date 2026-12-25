@@ -1,0 +1,1114 @@
+---
+import Layout from "../layouts/Layout.astro";
+
+const contacts = [
+  { label: "me@superkxt.com", href: "mailto:me@superkxt.com" },
+  { label: "superkxt.com", href: "/" },
+  { label: "github.com/SuperKXT", href: "https://github.com/SuperKXT" },
+  {
+    label: "linkedin.com/in/SuperKXT",
+    href: "https://linkedin.com/in/SuperKXT",
+  },
+];
+
+const skillGroups = [
+  {
+    name: "Languages",
+    skills: ["TypeScript", "JavaScript", "SQL", "CSS", "Bash"],
+  },
+  {
+    name: "Frontend",
+    skills: [
+      "React",
+      "React Native",
+      "Expo",
+      "Electron",
+      "Vite",
+      "Astro",
+      "Material UI",
+    ],
+  },
+  {
+    name: "Backend",
+    skills: [
+      "Node.js",
+      "Fastify",
+      "Express",
+      "Zod",
+      "NATS",
+      "WebSockets",
+      "WebRTC",
+    ],
+  },
+  {
+    name: "Databases",
+    skills: ["SQL Server", "PostgreSQL", "MySQL", "SQLite", "MongoDB"],
+  },
+  { name: "ORMs", skills: ["Prisma", "Drizzle", "Sequelize", "Mongoose"] },
+  {
+    name: "Platform",
+    skills: [
+      "Docker",
+      "GitHub Actions",
+      "Jenkins",
+      "APISIX",
+      "Keycloak",
+      "Turborepo",
+      "pnpm",
+    ],
+  },
+  { name: "Quality", skills: ["ESLint", "Vitest", "Jest", "Playwright"] },
+  { name: "Design", skills: ["UI design", "Brand identity", "CorelDRAW"] },
+] as const;
+
+type Skill = (typeof skillGroups)[number]["skills"][number];
+
+/** Something done, and the listed skills it shows. */
+interface Point {
+  text: string;
+  /** The words of the text to set in bold: one thing per role to catch the eye. */
+  key?: string;
+  uses?: Skill[];
+}
+
+/** Something replaced, and what replaced it. */
+interface Move {
+  from: string;
+  to: string;
+  uses?: Skill[];
+}
+
+interface Role {
+  title: string;
+  dates: string;
+  points: Point[];
+  /** Moves no point already tells of. */
+  moves?: Move[];
+}
+
+interface Job {
+  company: string;
+  /** The whole time there, where it took more than one role. */
+  dates?: string;
+  /** What the company, or the work, is. */
+  about?: string;
+  link?: { label: string; href: string };
+  roles: Role[];
+}
+
+const jobs: Job[] = [
+  {
+    company: "WiMetrix",
+    dates: "Feb 2021 – Present",
+    about:
+      "Production tracking for garment factories: cutting, RFID-scanned sewing, quality checks, and packing.",
+    roles: [
+      {
+        title: "Head of Software Engineering",
+        dates: "Jan 2025 – Present",
+        points: [
+          {
+            text: "Lead a team of up to 18 behind Sooperwizer, the company’s main product: a web portal, an API, an Android app, and two services on factory machines.",
+            key: "a team of up to 18",
+            uses: [
+              "TypeScript",
+              "React",
+              "React Native",
+              "Node.js",
+              "NATS",
+              "SQLite",
+            ],
+          },
+          {
+            text: "Merged six backends back into one app: the split slowed a small team and solved no performance problem.",
+            uses: ["Fastify", "Node.js"],
+          },
+          {
+            text: "Rewrote in Node.js the .NET service that links web pages to RFID readers, scanners, scales, and printers.",
+            uses: ["Node.js", "TypeScript", "WebSockets"],
+          },
+          {
+            text: "Added signed automatic updates to both factory services; one had been copied to each PC by hand.",
+            uses: ["Node.js", "Bash"],
+          },
+          {
+            text: "Oversaw the move to Kubernetes. Docker, Jenkins, Ansible were also used.",
+            uses: ["Docker", "Jenkins"],
+          },
+          {
+            text: "Brought the SQL Server schema into the repo, with repeatable migrations.",
+            uses: ["SQL Server", "SQL"],
+          },
+          {
+            text: "Oversee an in-house tool for issues, purchasing, and hiring, built after Odoo didn’t fit how we work.",
+          },
+        ],
+        moves: [
+          { from: "Expo SDK 52", to: "58", uses: ["Expo", "React Native"] },
+          { from: "TypeScript 5", to: "7", uses: ["TypeScript"] },
+          {
+            from: "npm modules",
+            to: "monorepo",
+            uses: ["React Native", "pnpm"],
+          },
+          { from: "Slack", to: "MS Teams" },
+        ],
+      },
+      {
+        title: "Team Lead, Full-Stack",
+        dates: "Jun 2023 – Jan 2025",
+        points: [
+          {
+            text: "Proposed one monorepo to replace a copy of the code per customer, and built it alone for five months.",
+            key: "one monorepo",
+            uses: ["Turborepo", "pnpm", "TypeScript"],
+          },
+          {
+            text: "Split the backend into services behind an APISIX gateway, with Keycloak for sign-on and user roles.",
+            uses: ["APISIX", "Keycloak", "Fastify", "Docker"],
+          },
+          {
+            text: "Rebuilt the Fastify backend in TypeScript, with Zod schemas for its validation and docs.",
+            uses: ["Fastify", "TypeScript", "Zod", "Prisma", "Vitest"],
+          },
+          {
+            text: "Introduced pull request reviews, custom ESLint rules, and CI checks for linting, types, and spelling.",
+            uses: ["ESLint", "GitHub Actions"],
+          },
+          {
+            text: "Built the company’s React Native app, then handed it over to the team.",
+            uses: ["React Native", "Expo"],
+          },
+        ],
+        moves: [
+          { from: "Create React App", to: "Vite", uses: ["React", "Vite"] },
+          { from: "English only", to: "i18n (English, Urdu)" },
+        ],
+      },
+      {
+        title: "Full-Stack Developer",
+        dates: "Feb 2021 – Jun 2023",
+        points: [
+          {
+            text: "Built most of one customer’s web portal, which became the starting point for Sooperwizer’s.",
+            uses: [
+              "React",
+              "JavaScript",
+              "Material UI",
+              "Express",
+              "Sequelize",
+              "SQL Server",
+            ],
+          },
+          {
+            text: "Designed Sooperwizer’s schema-driven interface: one definition builds the forms, tables, and imports.",
+            key: "schema-driven interface",
+            uses: ["React", "UI design"],
+          },
+          {
+            text: "Added Zod schemas, theming, and dark mode to the frontend, and automated its deployments.",
+            uses: ["Zod", "Material UI", "CSS", "GitHub Actions"],
+          },
+          {
+            text: "Built Electron desktop apps for factory stations.",
+            uses: ["Electron"],
+          },
+        ],
+        moves: [
+          {
+            from: "JavaScript",
+            to: "TypeScript",
+            uses: ["JavaScript", "TypeScript"],
+          },
+          { from: "Express", to: "Fastify", uses: ["Express", "Fastify"] },
+          { from: "Material UI 4", to: "5", uses: ["Material UI"] },
+          { from: "npm", to: "pnpm", uses: ["pnpm"] },
+        ],
+      },
+    ],
+  },
+  {
+    company: "Freelance",
+    roles: [
+      {
+        title: "Designer and Developer, full time from 2018 to 2021",
+        dates: "May 2012 – Jan 2023",
+        points: [
+          {
+            text: "Designed logos, brand guides, and print for around 30 clients, locally and on Upwork.",
+            uses: ["Brand identity", "CorelDRAW"],
+          },
+          {
+            text: "Built MuSchool, a scheduling, management, and communication app for a music school.",
+            key: "MuSchool",
+            uses: ["WebRTC", "JavaScript", "Node.js"],
+          },
+          {
+            text: "Built a school system, a bookkeeping app, and more, on PostgreSQL, MySQL, SQLite, and MongoDB.",
+            uses: [
+              "PostgreSQL",
+              "MySQL",
+              "SQLite",
+              "MongoDB",
+              "SQL",
+              "Drizzle",
+              "Mongoose",
+              "JavaScript",
+              "TypeScript",
+              "React",
+              "Node.js",
+              "Express",
+              "Electron",
+              "Jest",
+              "CSS",
+              "UI design",
+            ],
+          },
+        ],
+      },
+    ],
+  },
+  {
+    company: "NestedLogics",
+    about:
+      "Hired me to take SchoolNexus, my university project, to market. I still own it.",
+    link: { label: "superkxt.com/school-nexus", href: "/school-nexus/" },
+    roles: [
+      {
+        title: "Full-Stack Developer, then Project Manager",
+        dates: "Dec 2017 – May 2018",
+        points: [
+          {
+            text: "Took over all of its planning and development within two months. Over 5 schools used it.",
+          },
+          {
+            text: "Grew it into a full desktop and web system: admissions, fees, payroll, RFID attendance, and live chat.",
+            key: "full desktop and web system",
+            uses: [
+              "Electron",
+              "Node.js",
+              "Express",
+              "WebSockets",
+              "MySQL",
+              "SQL",
+              "JavaScript",
+              "CSS",
+              "UI design",
+            ],
+          },
+        ],
+      },
+    ],
+  },
+];
+
+const projects: (Point & { name: string; href: string })[] = [
+  {
+    name: "eslint-plugin-monorepo-guard",
+    href: "https://www.npmjs.com/package/eslint-plugin-monorepo-guard",
+    text: "Lint rules for monorepo package boundaries, published on npm.",
+    uses: ["ESLint", "TypeScript"],
+  },
+  {
+    name: "Wordle Finder",
+    href: "/wordle/",
+    text: "Reads your guesses from a screenshot, with no OCR library.",
+    uses: ["TypeScript", "CSS", "Astro", "Vitest", "Playwright"],
+  },
+  {
+    name: "Canal Control",
+    href: "/canal-control/",
+    text: "A pipe-laying puzzle game, from 2014, rebuilt in TypeScript.",
+    uses: ["TypeScript", "CSS", "Astro"],
+  },
+];
+
+/** The text before the key words, the key words, and the text after them. */
+const splitAtKey = (text: string, key = "") => {
+  const start = text.indexOf(key);
+  if (start < 0) throw new Error(`"${key}" isn't in "${text}".`);
+  return [text.slice(0, start), key, text.slice(start + key.length)];
+};
+
+/** Skills with something on this page to show for them. */
+const shown = new Set(
+  [
+    ...jobs.flatMap(({ roles }) =>
+      roles.flatMap(({ points, moves = [] }) => [...points, ...moves]),
+    ),
+    ...projects,
+  ].flatMap(({ uses = [] }) => uses),
+);
+
+const unshown = skillGroups.flatMap(({ skills }) =>
+  skills.filter((skill) => !shown.has(skill)),
+);
+if (unshown.length > 0) {
+  throw new Error(
+    `Nothing on the resume shows these skills: ${unshown.join(", ")}.`,
+  );
+}
+---
+
+<Layout
+  title="Saad Khan’s Resume"
+  description="Saad Khan is a full-stack TypeScript developer in Lahore, Pakistan, and Head of Software Engineering at WiMetrix."
+>
+  <main class="brutal resume">
+    <div class="sheet piece">
+      <header>
+        <h1>Saad Khan</h1>
+        <p class="tag">Full-Stack Developer</p>
+        <a
+          class="download pressable"
+          href="/resume.pdf"
+          download="Saad-Khan-Resume.pdf"
+        >
+          Download PDF
+        </a>
+        <ul class="contacts" role="list">
+          <li>Lahore, Pakistan</li>
+          {contacts.map(({ label, href }) => (
+            <li>
+              <a class="chip" href={href}>
+                {label}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </header>
+
+      <p class="summary">
+        I build web, mobile, and desktop apps in TypeScript, from the database
+        to the interface. At WiMetrix I lead the software team, and still write
+        much of the code myself. I have worked as both designer and developer,
+        so I care how an app feels to use as well as how it’s built.
+      </p>
+
+      <section aria-labelledby="experience-title">
+        <h2 id="experience-title">Experience</h2>
+        <div>
+          {jobs.map(({ company, dates: time, about, link, roles }) => (
+            <article>
+              <div class="company">
+                <h3>
+                  {company} {time && <span class="time">{time}</span>}
+                </h3>
+                {about && (
+                  <p>
+                    {about}
+                    {link && (
+                      <a class="chip" href={link.href}>
+                        {link.label}
+                      </a>
+                    )}
+                  </p>
+                )}
+              </div>
+              <ol role="list">
+                {roles.map(({ title, dates, points, moves }) => (
+                  <li class="role">
+                    <p class="dates">{dates}</p>
+                    <div class="work">
+                      <h4>{title}</h4>
+                      <ul>
+                        {points.map(({ text, key, uses }) => (
+                          <li>
+                            <span class="point" data-uses={uses?.join("|")}>
+                              {splitAtKey(text, key).map((part, i) =>
+                                i === 1 && part ? (
+                                  <strong>{part}</strong>
+                                ) : (
+                                  part
+                                ),
+                              )}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                      {moves && (
+                        <p class="moves">
+                          Moved{" "}
+                          {moves.map(({ from, to, uses }, i) => (
+                            <>
+                              <span class="item">
+                                <span
+                                  class="chip point"
+                                  data-uses={uses?.join("|")}
+                                >
+                                  <span class="from">{from}</span>{" "}
+                                  <span class="arrow">→</span> {to}
+                                </span>
+                                {i < moves.length - 1 && (
+                                  <span class="comma">,</span>
+                                )}
+                              </span>{" "}
+                            </>
+                          ))}
+                        </p>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section aria-labelledby="projects-title">
+        <h2 id="projects-title">Projects</h2>
+        <ul class="projects" role="list">
+          {projects.map(({ name, href, text, uses }) => (
+            <li>
+              <a class="project" href={href}>
+                {name}
+              </a>{" "}
+              <span class="point" data-uses={uses?.join("|")}>
+                {text}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section aria-labelledby="skills-title">
+        <h2 id="skills-title">Skills</h2>
+        <div>
+          <p class="hint" id="skills-hint" role="status" hidden>
+            Press a skill to highlight where I’ve used it.
+          </p>
+          <dl>
+            {skillGroups.map(({ name, skills }) => (
+              <div>
+                <dt>{name}</dt>
+                <dd>
+                  {skills.map((skill, i) => (
+                    <>
+                      {/* Read, copied and parsed as a list, though the tags don't show it. */}
+                      <span class="item">
+                        <span class="chip skill" data-skill={skill}>
+                          {skill}
+                        </span>
+                        {i < skills.length - 1 && <span class="comma">,</span>}
+                      </span>{" "}
+                    </>
+                  ))}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </section>
+
+      <section aria-labelledby="education-title">
+        <h2 id="education-title">Education</h2>
+        <p>
+          <strong>Bachelor’s in Software Engineering</strong>, UET Taxila, 2013
+          – 2017
+        </p>
+      </section>
+    </div>
+  </main>
+</Layout>
+
+<script>
+  // Without this script, and in the PDF, the skills are plain text. Here each
+  // one becomes a button that marks where it was used.
+  const points = [
+    ...document.querySelectorAll<HTMLElement>(".point[data-uses]"),
+  ];
+  const hint = document.querySelector<HTMLElement>("#skills-hint");
+  const instruction = hint?.textContent ?? "";
+  const still = matchMedia("(prefers-reduced-motion: reduce)");
+
+  const buttons = [
+    ...document.querySelectorAll<HTMLElement>("[data-skill]"),
+  ].map((label) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "skill-button";
+    button.textContent = label.textContent;
+    button.setAttribute("aria-pressed", "false");
+    label.replaceChildren(button);
+
+    button.addEventListener("click", () => {
+      const skill =
+        button.getAttribute("aria-pressed") === "true"
+          ? null
+          : label.dataset["skill"];
+      for (const other of buttons) {
+        other.setAttribute(
+          "aria-pressed",
+          String(skill !== null && other === button),
+        );
+      }
+      const lit = points.filter((point) => {
+        const uses =
+          skill != null && point.dataset["uses"]?.split("|").includes(skill);
+        point.classList.toggle("lit", Boolean(uses));
+        return uses;
+      });
+      if (hint) {
+        const places = `${lit.length} ${lit.length === 1 ? "place" : "places"}`;
+        hint.textContent = skill
+          ? `${skill}: highlighted in ${places}.`
+          : instruction;
+      }
+      // The skills are below the experience: bring a mark into view.
+      const visible = lit.some((point) => {
+        const { top, bottom } = point.getBoundingClientRect();
+        return top >= 0 && bottom <= innerHeight;
+      });
+      if (!visible) {
+        lit[0]?.scrollIntoView({
+          block: "center",
+          behavior: still.matches ? "instant" : "smooth",
+        });
+      }
+    });
+    return button;
+  });
+  if (hint) hint.hidden = false;
+</script>
+
+<style>
+  /* One design for the screen and the PDF. Every size is in em, and the sheet
+     on a wide screen is as many em across as the paper, so the lines break in
+     the same places. Black ink carries the structure and purple only adds to
+     it, so nothing is lost on a mono printer. */
+  .resume {
+    --gutter: 9.5em;
+    /* From the line that joins the companies to the one that joins their roles. */
+    --branch: 1.25em;
+    --node: 0.625em;
+    --pad: clamp(1.25em, 4cqi, 2.5em);
+    --line: 0.125em;
+    --quiet: color-mix(in srgb, var(--ink) 75%, var(--surface));
+    /* The logo's deeper purple: on white it prints as a dark gray. */
+    --accent: light-dark(#7a1fd1, #b187f5);
+
+    max-inline-size: 66.4em;
+    margin-inline: auto;
+    padding: calc(44px + 2em) max(1.25em, env(safe-area-inset-right, 0px)) 3em
+      max(1.25em, env(safe-area-inset-left, 0px));
+    font-size: 1rem;
+    line-height: 1.42;
+    /* Letters keep their exact widths, so lines break as they do on paper. In
+       the PDF, rounded widths would also leave gaps that read as spaces. */
+    text-rendering: geometricPrecision;
+    container: resume / inline-size;
+  }
+
+  ul,
+  ol,
+  dd {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .sheet {
+    display: grid;
+    gap: 0.8em;
+    padding: var(--pad);
+    border: 2px solid var(--ink);
+    border-radius: 16px;
+    background-color: var(--surface);
+    box-shadow: var(--lift) var(--lift) 0 var(--shadow);
+  }
+
+  /* --- Header --- */
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.7em 1.25em;
+  }
+
+  h1 {
+    font-size: 3em;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.01em;
+  }
+
+  .tag {
+    padding: 0.1em 0.6em;
+    border: var(--line) solid var(--ink);
+    border-radius: 0.5em;
+    /* Not filled: a mono printer would set the words in a gray of dots. */
+    background-color: var(--surface);
+    box-shadow: 0.18em 0.18em 0 var(--accent);
+    font-size: 1.1em;
+    font-weight: 700;
+  }
+
+  .download {
+    padding: 0.4em 0.9em;
+    background-color: var(--surface);
+    font-weight: 700;
+    text-decoration: none;
+  }
+
+  .contacts {
+    flex-basis: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.4em 0.5em;
+    font-weight: 600;
+
+    & li:first-child {
+      margin-inline-end: 0.5em;
+    }
+  }
+
+  .summary {
+    text-wrap: pretty;
+  }
+
+  a.chip {
+    text-decoration: none;
+
+    @media (hover: hover) {
+      &:hover {
+        background-color: var(--primary-soft);
+      }
+    }
+  }
+
+  a:not(.download, .chip) {
+    border-radius: 4px;
+    text-decoration: underline 0.0625em
+      color-mix(in srgb, currentColor 55%, transparent);
+    text-underline-offset: 0.3em;
+
+    @media (hover: hover) {
+      &:hover {
+        color: var(--accent);
+        text-decoration-color: currentColor;
+      }
+    }
+  }
+
+  /* --- Sections: a label or a date on the left, what it's about on the right */
+  section {
+    display: grid;
+    gap: 0.5em 0;
+    padding-block-start: 0.62em;
+    border-block-start: var(--line) solid var(--ink);
+  }
+
+  h2,
+  h3 {
+    font-size: 1.25em;
+    font-weight: 800;
+    line-height: 1.2;
+  }
+
+  h2 {
+    color: var(--accent);
+  }
+
+  h4,
+  dt,
+  strong,
+  .project {
+    font-size: 1em;
+    font-weight: 700;
+  }
+
+  /* The history is drawn as a Git graph, in the diamonds and lines of the logo:
+     one line runs past every company, and a company's roles branch off it. */
+  article + article {
+    margin-block-start: 0.6em;
+  }
+
+  .time {
+    margin-inline-start: 0.4em;
+    color: var(--quiet);
+    font-size: 0.8em;
+    font-weight: 400;
+  }
+
+  .company {
+    position: relative;
+    padding-inline-start: var(--branch);
+
+    & p {
+      color: var(--quiet);
+    }
+    & a {
+      margin-inline-start: 0.35em;
+      color: var(--ink);
+    }
+    /* The line, from this company's diamond down to its first role. */
+    &::before {
+      content: "";
+      position: absolute;
+      inset-block: 0.75em 0;
+      inset-inline-start: calc((var(--node) - var(--line)) / 2);
+      border-inline-start: var(--line) solid var(--ink);
+    }
+    &::after {
+      content: "";
+      position: absolute;
+      inset-block-start: 0.45em;
+      inset-inline-start: 0;
+      box-sizing: border-box;
+      inline-size: var(--node);
+      block-size: var(--node);
+      background-color: var(--accent);
+      rotate: 45deg;
+    }
+  }
+
+  article > ol {
+    position: relative;
+  }
+  /* And on past the roles, to the next company's diamond. */
+  article:not(:last-child) > ol::before {
+    content: "";
+    position: absolute;
+    inset-block: 0 -1.4em;
+    inset-inline-start: calc((var(--node) - var(--line)) / 2);
+    border-inline-start: var(--line) solid var(--ink);
+  }
+
+  .role {
+    /* How far a role's title is below the top of its row. */
+    --above: 1lh;
+
+    position: relative;
+    padding-block-start: 0.35em;
+    padding-inline-start: var(--branch);
+  }
+
+  /* On phones the date sits over its role, clear of the lines. */
+  .dates {
+    padding-inline-start: 1.15em;
+    color: var(--quiet);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .work {
+    position: relative;
+    padding-inline-start: 1.15em;
+
+    &::before {
+      content: "";
+      position: absolute;
+      inset-block-start: 0.4em;
+      inset-inline-start: 0;
+      box-sizing: border-box;
+      inline-size: var(--node);
+      block-size: var(--node);
+      border: var(--line) solid var(--accent);
+      background-color: var(--surface);
+      rotate: 45deg;
+      z-index: 1;
+    }
+
+    & li {
+      position: relative;
+      padding-inline-start: 0.9em;
+      text-wrap: pretty;
+
+      &::before {
+        content: "–";
+        position: absolute;
+        inset-inline-start: 0;
+      }
+    }
+  }
+  /* The branch: a bend out of the company's line into its first role... */
+  .role:first-child h4::before {
+    content: "";
+    position: absolute;
+    box-sizing: border-box;
+    inset-block-start: calc(-0.35em - var(--above));
+    block-size: calc(1.05em + var(--above) + var(--line) / 2);
+    inset-inline-start: calc((var(--node) - var(--line)) / 2 - var(--branch));
+    inline-size: calc(var(--branch) - var(--node) / 2);
+    border: solid var(--ink);
+    border-width: 0 0 var(--line) var(--line);
+    border-end-start-radius: 0.7em;
+  }
+  /* ...and a line down from each role to the one before it. */
+  .role:not(:last-child) .work::after {
+    content: "";
+    position: absolute;
+    inset-block: 0.7em calc(-1.05em - var(--above));
+    inset-inline-start: calc((var(--node) - var(--line)) / 2);
+    border-inline-start: var(--line) solid var(--ink);
+  }
+  /* The job held now is the solid one. */
+  article:first-child .role:first-child .work::before {
+    background-color: var(--accent);
+  }
+
+  /* --- Chips: skills, and what replaced what ------------------------------- */
+  .chip {
+    /* Over the comma beside it. */
+    position: relative;
+    display: inline-block;
+    padding: 0.05em 0.6em;
+    border: 0.1em solid var(--ink);
+    border-radius: 0.45em;
+    background-color: var(--surface);
+    font-size: 0.94em;
+    line-height: 1.4;
+    white-space: nowrap;
+  }
+
+  .skill {
+    font-weight: 600;
+  }
+
+  /* There to be read, copied and parsed, but it would only clutter the chips.
+     It has a color, not none, or the PDF would leave it out. */
+  .comma {
+    color: var(--surface);
+    font-size: 0.75em;
+  }
+
+  .moves,
+  dd {
+    line-height: 1.86;
+  }
+
+  .moves {
+    padding-inline-start: 0.9em;
+    color: var(--quiet);
+
+    & .chip {
+      margin-inline-start: 0.15em;
+      max-inline-size: 100%;
+      color: var(--ink);
+
+      @container resume (inline-size <= 480px) {
+        white-space: normal;
+      }
+    }
+  }
+
+  /* A comma stays with its chip, so that every row of chips starts level. */
+  .item {
+    white-space: nowrap;
+  }
+
+  /* What was replaced steps back, so no version number shouts. */
+  .from {
+    color: var(--quiet);
+  }
+
+  .arrow {
+    color: var(--accent);
+    font-weight: 700;
+  }
+
+  /* --- Projects: the site's cards ------------------------------------------ */
+  .projects {
+    display: grid;
+    gap: 0.9em;
+    /* Room for the last shadow, which paper would cut off. */
+    padding-inline-end: 0.18em;
+
+    & li {
+      padding: 0.4em 0.65em 0.5em;
+      border: var(--line) solid var(--ink);
+      border-radius: 0.75em;
+      box-shadow: 0.18em 0.18em 0 var(--shadow);
+      text-wrap: pretty;
+    }
+    & .project {
+      display: block;
+      inline-size: fit-content;
+      margin-block-end: 0.1em;
+      color: var(--accent);
+    }
+  }
+
+  /* --- Skills --- */
+  dl {
+    display: grid;
+  }
+
+  .hint {
+    margin-block-end: 0.25em;
+    color: var(--quiet);
+  }
+
+  /* The script makes these, so they need to be reachable without a scope. */
+  .skill:has(:global(.skill-button)) {
+    padding: 0;
+    transition:
+      translate 110ms ease-out,
+      box-shadow 110ms ease-out;
+
+    @media (hover: hover) {
+      &:hover {
+        translate: -1px -1px;
+        box-shadow: 2px 2px 0 var(--shadow);
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
+  }
+  :global(.skill-button) {
+    padding: 0.05em 0.6em;
+    border: 0;
+    border-radius: 0.35em;
+    background: none;
+    line-height: inherit;
+    /* Browsers reset this on buttons, which made the chips wider than in the PDF. */
+    text-rendering: inherit;
+    cursor: pointer;
+  }
+
+  @media screen {
+    /* A pressed skill, and everything that shows it. */
+    .skill:has(:global([aria-pressed="true"])) {
+      background-color: var(--yellow);
+      color: var(--on-fill);
+    }
+    .point.lit {
+      border-radius: 3px;
+      background-color: var(--yellow);
+      box-shadow: 0 0 0 0.12em var(--yellow);
+      color: var(--on-fill);
+      box-decoration-break: clone;
+      -webkit-box-decoration-break: clone;
+    }
+    @media (forced-colors: active) {
+      .point.lit {
+        outline: 2px solid Highlight;
+      }
+    }
+    .chip.lit {
+      border-radius: 0.45em;
+      box-shadow: none;
+
+      & .from,
+      & .arrow {
+        color: inherit;
+      }
+    }
+  }
+
+  /* Side by side where there is room, which paper always has. The two blocks
+     are the same: a container query can't be joined to a media query. */
+  @media print {
+    section {
+      grid-template-columns: var(--gutter) minmax(0, 1fr);
+    }
+    .role {
+      --above: 0em;
+
+      display: grid;
+      grid-template-columns: calc(var(--gutter) + var(--branch)) minmax(0, 1fr);
+      margin-inline-start: calc(-1 * var(--gutter));
+      padding-inline-start: 0;
+    }
+    .dates {
+      padding-inline-start: 0;
+    }
+    .projects {
+      grid-template-columns: repeat(3, 1fr);
+    }
+    dl > div {
+      display: grid;
+      grid-template-columns: 5.5em auto;
+      align-items: baseline;
+    }
+  }
+  @container resume (inline-size > 700px) {
+    .download {
+      margin-inline-start: auto;
+    }
+    section {
+      grid-template-columns: var(--gutter) minmax(0, 1fr);
+    }
+    .role {
+      --above: 0em;
+
+      display: grid;
+      grid-template-columns: calc(var(--gutter) + var(--branch)) minmax(0, 1fr);
+      margin-inline-start: calc(-1 * var(--gutter));
+      padding-inline-start: 0;
+    }
+    .dates {
+      padding-inline-start: 0;
+    }
+    .projects {
+      grid-template-columns: repeat(3, 1fr);
+    }
+    dl > div {
+      display: grid;
+      grid-template-columns: 5.5em auto;
+      align-items: baseline;
+    }
+  }
+
+  /* --- On paper: the same sheet, without the desk it lies on --------------- */
+  @page {
+    size: A4;
+    margin: 9mm 13mm 7mm;
+  }
+
+  @media print {
+    :global(:root:root:root) {
+      color-scheme: light;
+      background: none;
+      print-color-adjust: exact;
+      -webkit-print-color-adjust: exact;
+    }
+    :global(body .corner),
+    :global(astro-dev-toolbar),
+    .download,
+    .hint {
+      display: none;
+    }
+
+    /* A PDF stores its text in the order it was painted, and some parsers read
+       it so. Positioned boxes are painted last: without this, the name and the
+       skills would come after everything else. */
+    .resume,
+    h1 {
+      view-transition-name: none;
+    }
+    .chip {
+      position: static;
+    }
+    .sheet > *,
+    section > *,
+    article,
+    .company,
+    .role,
+    .role > *,
+    /* Not the title: its bend is placed from .work. */
+    .work > :not(h4),
+    dl > div,
+    dl > div > * {
+      position: relative;
+      z-index: 0;
+    }
+
+    .resume {
+      min-block-size: 0;
+      max-inline-size: none;
+      padding: 0;
+      /* The PDF is laid out large and scaled down: see resume-pdf.ts. */
+      font-size: calc(8.9pt * var(--print-zoom, 1));
+      line-height: 1.35;
+    }
+
+    .sheet {
+      padding: 0;
+      border: 0;
+      box-shadow: none;
+    }
+  }
+</style>
