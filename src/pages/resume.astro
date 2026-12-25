@@ -132,7 +132,7 @@ const jobs: Job[] = [
             uses: ["Node.js", "Bash"],
           },
           {
-            text: "Oversaw the move to Kubernetes. Docker, Jenkins, Ansible were also used.",
+            text: "Oversaw the move to Kubernetes, using Docker, Jenkins, and Ansible.",
             uses: ["Docker", "Jenkins"],
           },
           {
@@ -610,6 +610,9 @@ if (unshown.length > 0) {
 
   .sheet {
     display: grid;
+    /* Never wider than the screen, however large the text. */
+    grid-template-columns: minmax(0, 1fr);
+    overflow-wrap: break-word;
     gap: 0.8em;
     padding: var(--pad);
     border: 2px solid var(--ink);
@@ -695,6 +698,7 @@ if (unshown.length > 0) {
   /* --- Sections: a label or a date on the left, what it's about on the right */
   section {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.5em 0;
     padding-block-start: 0.62em;
     border-block-start: var(--line) solid var(--ink);
@@ -884,18 +888,23 @@ if (unshown.length > 0) {
 
     & .chip {
       margin-inline-start: 0.15em;
-      max-inline-size: 100%;
       color: var(--ink);
-
-      @container resume (inline-size <= 480px) {
-        white-space: normal;
-      }
     }
   }
 
   /* A comma stays with its chip, so that every row of chips starts level. */
   .item {
     white-space: nowrap;
+  }
+
+  /* On phones a chip may be wider than its row, above all with large text. */
+  @container resume (inline-size <= 30em) {
+    .chip,
+    .item {
+      max-inline-size: 100%;
+      overflow-wrap: anywhere;
+      white-space: normal;
+    }
   }
 
   /* What was replaced steps back, so no version number shouts. */
@@ -966,6 +975,17 @@ if (unshown.length > 0) {
     /* Browsers reset this on buttons, which made the chips wider than in the PDF. */
     text-rendering: inherit;
     cursor: pointer;
+
+    /* Room for a finger. */
+    @media (pointer: coarse) {
+      min-block-size: 44px;
+      min-inline-size: 44px;
+    }
+  }
+  @media (pointer: coarse) {
+    .skill:has(:global(.skill-button)) {
+      margin-block: 0.2em;
+    }
   }
 
   @media screen {
@@ -981,10 +1001,18 @@ if (unshown.length > 0) {
       color: var(--on-fill);
       box-decoration-break: clone;
       -webkit-box-decoration-break: clone;
+      /* Yellow alone is faint on white. */
+      text-decoration: underline 0.1em;
+      text-underline-offset: 0.2em;
     }
+    /* Forced colors drop the yellow, and would show the commas. */
     @media (forced-colors: active) {
-      .point.lit {
+      .point.lit,
+      .skill:has(:global([aria-pressed="true"])) {
         outline: 2px solid Highlight;
+      }
+      .comma {
+        opacity: 0;
       }
     }
     .chip.lit {
@@ -998,33 +1026,10 @@ if (unshown.length > 0) {
     }
   }
 
-  /* Side by side where there is room, which paper always has. The two blocks
-     are the same: a container query can't be joined to a media query. */
-  @media print {
-    section {
-      grid-template-columns: var(--gutter) minmax(0, 1fr);
-    }
-    .role {
-      --above: 0em;
-
-      display: grid;
-      grid-template-columns: calc(var(--gutter) + var(--branch)) minmax(0, 1fr);
-      margin-inline-start: calc(-1 * var(--gutter));
-      padding-inline-start: 0;
-    }
-    .dates {
-      padding-inline-start: 0;
-    }
-    .projects {
-      grid-template-columns: repeat(3, 1fr);
-    }
-    dl > div {
-      display: grid;
-      grid-template-columns: 5.5em auto;
-      align-items: baseline;
-    }
-  }
-  @container resume (inline-size > 700px) {
+  /* Side by side where there is room. The width is in em of the sheet's
+     own text, so large text gets the narrow layout, and paper always has the
+     room. */
+  @container resume (inline-size > 43.75em) {
     .download {
       margin-inline-start: auto;
     }
