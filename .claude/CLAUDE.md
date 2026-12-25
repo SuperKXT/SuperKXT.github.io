@@ -57,7 +57,6 @@ What the names don't tell you; the rest is in the files.
 - Pages: `index` (home), `wordle` (narrows down Wordle answers, also from a screenshot), `canal-control` (a pipe-laying puzzle game), `binary-tree`, `menu` (a two-week home meal plan, in Urdu), `resume`.
 - `src/wordle/screenshot-fixtures/`: real screenshots that `screenshot.test.ts` reads, the only tests here.
 - `.github/workflows/deploy.yml`: builds and deploys `main`. It installs Chromium first, to print the resume.
-- `public/resume-old.pdf`: an earlier resume. Saad wants it kept.
 - `public/rclone-privacy.txt`: served for Saad's rclone setup, not linked from the site.
 
 ## Archived pages
