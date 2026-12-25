@@ -121,7 +121,26 @@ const titleName = isHome ? undefined : `title-${pathname.split("/")[1]}`;
     if (meta) meta.content = stored ?? "light dark";
   };
 
-  document.querySelector(".theme-toggle")?.addEventListener("click", () => {
+  const toggle = document.querySelector(".theme-toggle");
+  const still = matchMedia("(prefers-reduced-motion: reduce)");
+
+  /** Switch with the new theme opening out of the button, where supported. */
+  const reveal = (stored: string | null) => {
+    if (
+      !toggle ||
+      still.matches ||
+      !CSS.supports("selector(:active-view-transition-type(theme))")
+    ) {
+      return apply(stored);
+    }
+    const { x, y, width, height } = toggle.getBoundingClientRect();
+    const { style } = document.documentElement;
+    style.setProperty("--toggle-x", `${x + width / 2}px`);
+    style.setProperty("--toggle-y", `${y + height / 2}px`);
+    document.startViewTransition({ update: () => apply(stored), types: ["theme"] });
+  };
+
+  toggle?.addEventListener("click", () => {
     const shown =
       meta?.content === "dark" || (meta?.content !== "light" && system.matches)
         ? "dark"
@@ -135,7 +154,7 @@ const titleName = isHome ? undefined : `title-${pathname.split("/")[1]}`;
     } catch {
       // Storage is blocked: still switch, just don't remember it.
     }
-    apply(stored);
+    reveal(stored);
   });
 
   // Keep other tabs in step.
@@ -383,7 +402,7 @@ const titleName = isHome ? undefined : `title-${pathname.split("/")[1]}`;
   }
 
   /* A piece of a page. Set --order to its place in the wave, up to 7. */
-  :root:active-view-transition .piece {
+  :root:active-view-transition:not(:active-view-transition-type(theme)) .piece {
     animation: pop-in var(--pop) calc(var(--pop-start) + var(--order, 0) * 28ms)
       backwards;
   }
@@ -468,6 +487,48 @@ const titleName = isHome ? undefined : `title-${pathname.split("/")[1]}`;
   :root::view-transition-new(.title):only-child,
   ::view-transition-new(home-button):only-child {
     animation: pop-in var(--pop) calc(var(--pop-start) + 84ms) both;
+  }
+
+  /* --- Switching theme ---------------------------------------------------
+     The new theme opens out of the theme button as a diamond, the shape the
+     logo starts from. The whole page is one picture here, so nothing in it
+     moves. The script sets where the button is. */
+  :root:active-view-transition-type(theme) {
+    & * {
+      view-transition-name: none !important;
+      /* Or buttons would still be fading from the old theme's colors. */
+      transition: none !important;
+    }
+    &::view-transition {
+      pointer-events: none;
+    }
+    &::view-transition-old(root) {
+      display: block;
+      animation: none;
+    }
+    &::view-transition-new(root) {
+      animation: open-diamond 420ms cubic-bezier(0.5, 0, 0.6, 1) both;
+    }
+  }
+
+  /* A diamond this size reaches past the farthest corner of the screen. */
+  @keyframes open-diamond {
+    from {
+      clip-path: polygon(
+        var(--toggle-x) var(--toggle-y),
+        var(--toggle-x) var(--toggle-y),
+        var(--toggle-x) var(--toggle-y),
+        var(--toggle-x) var(--toggle-y)
+      );
+    }
+    to {
+      clip-path: polygon(
+        var(--toggle-x) calc(var(--toggle-y) - 100vw - 100lvh),
+        calc(var(--toggle-x) + 100vw + 100lvh) var(--toggle-y),
+        var(--toggle-x) calc(var(--toggle-y) + 100vw + 100lvh),
+        calc(var(--toggle-x) - 100vw - 100lvh) var(--toggle-y)
+      );
+    }
   }
 
   @keyframes clear {
