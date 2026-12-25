@@ -5,7 +5,7 @@
    site's buttons; a click takes it apart in reverse and builds it again. */
 
 const name =
-  "M56 623H0v-32h21v12h14v-16L1 561v-41h55v31H36v-11H22v13l34 26v44zm31 0H66v-86l16-17h45v103h-22v-34H87v34zm18-53v-30H87v30h18zm51 53h-21v-86l16-17h45v103h-21v-34h-19v34zm19-53v-30h-19v30h19zm29-50h44l16 17v71l-14 15h-46V520zm39 83v-63h-18v63h18zm128-37v57h-22v-38h-22v38h-21V520h21v46h2l20-46h21l-19 46h20zm31-4h18v-42h22v103h-22v-41h-18v41h-21V520h21v42zm70 61h-21v-86l16-17h45v103h-21v-34h-19v34zm19-53v-30h-19v30h19zm71 9v-59h20v103h-21l-21-59v59h-20V520h21l21 59z";
+  "M27.5 606L27.5 591L7.5 591L7.5 615.1L22.5 626L67.5 626L67.5 585.4L27.5 556.4L27.5 546L47.5 546L47.5 561L67.5 561L67.5 536.9L52.5 526L7.5 526L7.5 566.6L47.5 595.6L47.5 606zM77.5 536.9L77.5 626L97.5 626L97.5 586L117.5 586L117.5 626L137.5 626L137.5 536.9L122.5 526L92.5 526zM117.5 566L97.5 566L97.5 546L117.5 546zM147.5 536.9L147.5 626L167.5 626L167.5 586L187.5 586L187.5 626L207.5 626L207.5 536.9L192.5 526L162.5 526zM187.5 566L167.5 566L167.5 546L187.5 546zM262.5 526L217.5 526L217.5 626L262.5 626L277.5 615.1L277.5 536.9zM257.5 546L257.5 606L237.5 606L237.5 546zM362.5 626L382.5 626L382.5 586.9L367.5 576L382.5 565.1L382.5 526L362.5 526L362.5 556L342.5 570.5L342.5 526L322.5 526L322.5 626L342.5 626L342.5 581.5L362.5 596zM432.5 586L432.5 626L452.5 626L452.5 526L432.5 526L432.5 566L412.5 566L412.5 526L392.5 526L392.5 626L412.5 626L412.5 586zM462.5 536.9L462.5 626L482.5 626L482.5 586L502.5 586L502.5 626L522.5 626L522.5 536.9L507.5 526L477.5 526zM502.5 566L482.5 566L482.5 546L502.5 546zM569.5 626L592.5 626L592.5 526L572.5 526L572.5 571.9L555.5 526L532.5 526L532.5 626L552.5 626L552.5 580.1z";
 ---
 
 <button type="button" class="logo" aria-label="Replay the logo animation">
@@ -13,46 +13,41 @@ const name =
     <defs>
       <!-- The S's outline, so the hover gleam stays on it. -->
       <clipPath id="logo-s">
-        <path d="M144 0l317 217 26-172-66-45z" />
-        <path d="M291 238L103 94l15 94 36 52 85 59 255 177-15-94-14-94-37-52-85-59L89 0l14 94z" />
-        <path d="M438 476L121 260 96 432l65 44z" />
-        <path d="M144 0l159 108-32 19L89 0zM438 476L280 368l31-19 183 127z" />
+        <path d="M469.1 221.6L494.3 42.2L436.1 0L164 0z" />
+        <path d="M105.7 0L132.1 188.1L162.9 239.2L494.3 480L467.9 291.9L437.1 240.8z" />
+        <path d="M130.9 258.4L105.7 437.8L163.9 480L436 480z" />
+        <path d="M105.7 0L106 2.3L278.4 127.6L300.6 97.1L167 0zM494.3 480L494 477.7L321.6 352.4L299.4 382.9L433 480z" />
       </clipPath>
     </defs>
-    <path class="connectors f4" d="M144 0l159 108-32 19L89 0zM438 476L280 368l31-19 183 127z" />
+    <path class="connectors f4" d="M105.7 0L106 2.3L278.4 127.6L300.6 97.1L167 0zM494.3 480L494 477.7L321.6 352.4L299.4 382.9L433 480z" />
     <g class="slab bottom">
-      <path class="f4" d="M438 476L121 260 96 432l65 44z" />
-      <path class="f2" d="M300 476l-134-91-50 60 45 31zM166 385l51-60-96-65-12 86z" />
-      <path class="f1" d="M217 325l-51 60 134 91h138L280 368z" />
-      <path class="f3" d="M166 385l-57-39-13 86 20 13z" />
+      <path class="f2" d="M130.9 258.4L105.7 437.8L163.9 480L436 480z" />
+      <path class="f1" d="M299.9 480L436 480L222.4 324.9L175.4 389.6z" />
+      <path class="f3" d="M128.4 454.3L175.4 389.6L118.3 348.1L105.7 437.8z" />
     </g>
     <!-- Hidden under the middle slab once it wipes in. -->
     <g class="diamond">
-      <path class="diamond-back f4" d="M412 283l67 99-98-33-139-48-71-107-20-29-48-71 97 33 139 47h1l54 80z" />
+      <path class="diamond-back f4" d="M121.1 110.1L347 175.3L478.9 369.9L253 304.7z" />
       <g class="diamond-fore">
-        <path class="f1" d="M291 238L103 94l48 71 20 29 71 107z" />
-        <path class="f2" d="M103 94l188 144 49-64h-1l-139-47z" />
-        <path class="f3" d="M340 174l-49 64 188 144-67-99-18-29-54-80z" />
-        <path class="f2" d="M479 382L291 238l-49 63 139 48z" />
+        <path class="f2" d="M121.1 110.1L347 175.3L478.9 369.9L253 304.7z" />
+        <path class="f1" d="M121.1 110.1L300 240L253 304.7z" />
+        <path class="f3" d="M300 240L347 175.3L478.9 369.9z" />
       </g>
     </g>
     <g class="slab middle">
-      <path class="f4" d="M291 238L103 94l15 94 36 52 85 59 255 177-15-94-14-94-37-52-85-59L89 0l14 94z" />
-      <path class="f3" d="M343 177l-52 61 188 144-14-94-37-52z" />
-      <path class="f2" d="M494 476l-15-94-188-144-52 61z" />
-      <path class="f1" d="M239 299l52-61L103 94l15 94 36 52z" />
-      <path class="f2" d="M343 177L89 0l14 94 188 144z" />
+      <path class="f2" d="M105.7 0L132.1 188.1L162.9 239.2L494.3 480L467.9 291.9L437.1 240.8z" />
+      <path class="f1" d="M162.9 239.2L253 304.7L300 240L121.2 110.1L132.1 188.1z" />
+      <path class="f3" d="M478.8 369.9L467.9 291.9L437.1 240.8L347 175.3L300 240z" />
     </g>
     <g class="slab top">
-      <path class="f4" d="M144 0l317 217 26-172-66-45z" />
-      <path class="f2" d="M283 0l133 91 51-60-46-31zM416 91l-50 60 95 66 13-86z" />
-      <path class="f1" d="M366 151l50-60L283 0H144l159 108z" />
-      <path class="f3" d="M416 91l58 40 13-86-20-14z" />
+      <path class="f2" d="M469.1 221.6L494.3 42.2L436.1 0L164 0z" />
+      <path class="f1" d="M300.1 0L164 0L377.6 155.1L424.6 90.4z" />
+      <path class="f3" d="M471.6 25.7L424.6 90.4L481.7 131.9L494.3 42.2z" />
     </g>
     <g clip-path="url(#logo-s)">
       <rect class="gleam" x="-260" y="-150" width="110" height="800" />
     </g>
-    <path class="name" d={name} />
+    <path class="name" fill-rule="evenodd" d={name} />
   </svg>
 </button>
 
@@ -143,7 +138,7 @@ const name =
     opacity: 0.55;
     transform-box: fill-box;
     transform-origin: center;
-    rotate: 34deg;
+    rotate: 36deg;
     translate: -120px 0;
   }
 
@@ -261,7 +256,7 @@ const name =
 
   @keyframes turn {
     from {
-      rotate: 52.486deg;
+      rotate: 54deg;
     }
   }
   @keyframes wipe-circle {
@@ -352,7 +347,7 @@ const name =
   }
   @keyframes unturn {
     to {
-      rotate: 52.486deg;
+      rotate: 54deg;
     }
   }
   @keyframes fade-out {
