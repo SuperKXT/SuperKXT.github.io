@@ -19,7 +19,7 @@ const KEY_ROWS = ["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"]; // cspell:disable-line
           </h1>
         </header>
 
-        <div class="actions">
+        <div class="actions piece">
           <button
             type="button"
             id="import"
@@ -33,7 +33,7 @@ const KEY_ROWS = ["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"]; // cspell:disable-line
           </button>
           <input type="file" id="import-file" accept="image/*" hidden />
         </div>
-        <p id="import-hint" class="hint">
+        <p id="import-hint" class="hint piece" style="--order: 1">
           Pasting or Dropping a screenshot also works.
         </p>
         <p id="message" class="message" role="status" hidden></p>
@@ -42,7 +42,7 @@ const KEY_ROWS = ["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"]; // cspell:disable-line
           <div role="group" aria-labelledby="board-choice-label"></div>
         </div>
 
-        <div id="board" aria-label="Your guesses" role="group">
+        <div id="board" class="piece" style="--order: 2" aria-label="Your guesses" role="group">
           {Array.from({ length: ROWS }, (_, row) => (
             <div
               class="board-row"
@@ -62,7 +62,7 @@ const KEY_ROWS = ["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"]; // cspell:disable-line
           ))}
         </div>
 
-        <div class="how">
+        <div class="how piece" style="--order: 6">
           <p id="tile-hint">Click or tap a letter to change its color.</p>
           <p class="keys-hint">
             Type to add letters and <kbd>Backspace</kbd> to delete. Move with{" "}
@@ -84,7 +84,7 @@ const KEY_ROWS = ["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"]; // cspell:disable-line
 
         <div id="keyboard" aria-label="On-screen keyboard" role="group">
           {KEY_ROWS.map((letters, row) => (
-            <div class="key-row">
+            <div class="key-row piece" style={`--order: ${row + 3}`}>
               {[...letters].map((letter) => (
                 <button
                   type="button"
@@ -112,7 +112,7 @@ const KEY_ROWS = ["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"]; // cspell:disable-line
       </div>
 
       <section class="results" aria-labelledby="results-title">
-        <div class="results-card">
+        <div class="results-card piece" style="--order: 2">
           <div class="results-head">
             <h2 id="results-title">Possible words</h2>
             <p id="results-summary">Your possible words will show up here.</p>

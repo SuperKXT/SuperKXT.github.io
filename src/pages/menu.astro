@@ -73,7 +73,7 @@ const details: { name: keyof typeof titleMap; items: string[] }[] = [
           {menuList.slice(week * 7, week * 7 + 7).map((dishes, i) => {
             const idx = week * 7 + i;
             return (
-              <li id={`day-${idx}`} class="day">
+              <li id={`day-${idx}`} class="day piece" style={`--order: ${i}`}>
                 <span class="day-no">{dayNumbers[idx]}</span>
                 <span class="day-name">{dayNames[idx % 7]}</span>
                 <span class="dishes">
@@ -94,9 +94,10 @@ const details: { name: keyof typeof titleMap; items: string[] }[] = [
     </div>
 
     <div class="details">
-      {details.map((r) => (
+      {details.map((r, i) => (
         <section
-          class={`detail ${r.name}`}
+          class={`detail piece ${r.name}`}
+          style={`--order: ${i + 5}`}
           aria-labelledby={`detail-${r.name}`}
         >
           <h2 id={`detail-${r.name}`} class="detail-title">

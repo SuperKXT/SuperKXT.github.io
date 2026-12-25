@@ -19,7 +19,7 @@ const cells = Array.from({ length: SIZE * SIZE }, (_, i) => i);
 
       <div class="game">
         <section class="status" aria-label="Game status">
-          <dl class="hud">
+          <dl class="hud piece">
             <div>
               <dt>Level</dt>
               <dd id="level">1</dd>
@@ -33,7 +33,7 @@ const cells = Array.from({ length: SIZE * SIZE }, (_, i) => i);
               <dd id="needed">5</dd>
             </div>
           </dl>
-          <div class="meter">
+          <div class="meter piece" style="--order: 1">
             <p>
               Next wave in <strong id="wave-seconds">50</strong>s
             </p>
@@ -43,7 +43,7 @@ const cells = Array.from({ length: SIZE * SIZE }, (_, i) => i);
           </div>
         </section>
 
-        <div class="board-wrap">
+        <div class="board-wrap piece" style="--order: 2">
           <div id="board" role="group" aria-label="Board, 10 by 10 tiles" inert>
             {cells.map((i) => (
               <button
@@ -180,13 +180,13 @@ const cells = Array.from({ length: SIZE * SIZE }, (_, i) => i);
         </div>
 
         <section class="tray" aria-labelledby="queue-title">
-          <h2 id="queue-title">Next</h2>
+          <h2 id="queue-title" class="piece" style="--order: 3">Next</h2>
           <ol id="queue">
-            {Array.from({ length: QUEUE_LENGTH }, () => (
-              <li />
+            {Array.from({ length: QUEUE_LENGTH }, (_, i) => (
+              <li class="piece" style={`--order: ${Math.min(i + 3, 7)}`} />
             ))}
           </ol>
-          <div class="controls">
+          <div class="controls piece" style="--order: 7">
             <button
               type="button"
               id="speed"
