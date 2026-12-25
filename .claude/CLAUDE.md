@@ -62,7 +62,7 @@ What the names don't tell you; the rest is in the files.
 
 ## Archived pages
 
-`public/v1`, `public/v2` and `public/the-teacher` are kept as they were: fix breakage only. `public/school-nexus` is a saved copy of SchoolNexus's interface with its data set at Hogwarts. Any new data there must be made up, with phone numbers from the range reserved for fiction (`+44 1632 960xxx`).
+`public/v1`, `public/v2` and `public/the-teacher` are kept as they were: fix breakage only. `public/school-nexus` is a saved copy of SchoolNexus's interface with its data set at Hogwarts. It has no server: `js/demo.js` answers every `$.get`/`$.post` in the browser, starting from `js/demo-data.js`, keeps changes in `sessionStorage`, and treats 14 February 2018 as today. `js/demo-sheets.js` reads and writes the Excel files, and `js/main.js` is the product's own script, minified. Any new data there must be made up, with phone numbers from the range reserved for fiction (`+44 1632 960xxx`).
 
 ## Conventions
 
