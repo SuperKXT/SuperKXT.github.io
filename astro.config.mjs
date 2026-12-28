@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import sitemap from "@astrojs/sitemap";
 import { defineConfig, fontProviders } from "astro/config";
 import { resumePdf } from "./integrations/resume-pdf.ts";
 
@@ -10,7 +11,7 @@ export default defineConfig({
   // The stylesheets are small: put them in each page so nothing blocks the
   // first paint waiting on a CSS request.
   build: { inlineStylesheets: "always" },
-  integrations: [resumePdf()],
+  integrations: [resumePdf(), sitemap()],
   vite: {
     plugins: [
       {

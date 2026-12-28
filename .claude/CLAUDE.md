@@ -16,7 +16,7 @@ Saad Khan's personal site: Astro, static, no UI framework. Pushing `main` deploy
 - Take colors from its variables (`--ink`, `--surface`, `--primary`…). They follow the theme through `light-dark()`. Purple is the only brand color. The bright fills (`--yellow`, `--green`) mark states in the games and the menu; they stay the same in both themes and take `--on-fill` text.
 - The look: `brutal` on `<main>`, 2px ink borders, hard offset shadows, `pressable` on anything you can press. The favicon is only a favicon; the logo is `src/components/Logo.astro`.
 - Follow the **Aesthetic** below when building a new page or updating an existing one.
-- Page transitions: a home page link named `title-<route>` turns into that page's `<h1>`, and elements with `piece` pop in by `--order`. A new page needs its link in `src/pages/index.astro` named this way.
+- Page transitions: a home page link named `title-<route>` turns into that page's `<h1>`, and elements with `piece` pop in by `--order`. A new page needs its link in `src/pages/index.astro` named this way (not `404`, which nothing links to).
 - Everything works without JavaScript or view transitions where it can, and with a keyboard. Give each new effect a reduced-motion path.
 - Game and parsing logic lives outside the page, free of the DOM (`src/canal-control/`, `src/binary-tree/`, `src/wordle/`).
 - A share image belongs in `src/assets/share/`, imported, so its URL changes with its contents.
@@ -54,7 +54,7 @@ Playful neo-brutalism: a tidy desk of stickers and board-game pieces on dotted p
 
 What the names don't tell you; the rest is in the files.
 
-- Pages: `index` (home), `wordle` (narrows down Wordle answers, also from a screenshot), `canal-control` (a pipe-laying puzzle game), `binary-tree`, `menu` (a two-week home meal plan, in Urdu), `resume`.
+- Pages: `index` (home), `wordle` (narrows down Wordle answers, also from a screenshot), `canal-control` (a pipe-laying puzzle game), `binary-tree`, `menu` (a two-week home meal plan, in Urdu), `resume`, `404` (three digit tiles that roll when pressed; GitHub Pages serves it at any missing address, so its links must start with `/`).
 - `src/wordle/screenshot-fixtures/`: real screenshots that `screenshot.test.ts` reads, the only tests here.
 - `.github/workflows/deploy.yml`: builds and deploys `main`. It installs Chromium first, to print the resume.
 - `public/rclone-privacy.txt`: served for Saad's rclone setup, not linked from the site.

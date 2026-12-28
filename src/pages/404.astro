@@ -1,0 +1,146 @@
+---
+/* GitHub Pages serves this for any address it can't find. Each digit is a
+   tile with a reel of numbers in it: press one and it rolls, but it always
+   lands back on 404. No script: a tile is a checkbox, and its digit is near
+   both ends of the reel, so checking and unchecking roll between the two. */
+import Layout from "../layouts/Layout.astro";
+
+/** What each reel rolls through. It stops on the second number and the second
+    to last; the ones past them show for a moment as it overshoots. */
+const tiles = [
+  { name: "first 4", reel: [8, 4, 7, 1, 9, 2, 4, 6] },
+  { name: "0", reel: [2, 0, 3, 8, 5, 1, 0, 7] },
+  { name: "second 4", reel: [1, 4, 9, 6, 2, 0, 4, 5] },
+];
+---
+
+<Layout
+  title="404: Page not found | Saad Khan"
+  description="There’s no page at this address."
+  noindex
+>
+  <main class="brutal lost">
+    <div class="tiles" role="group" aria-label="404">
+      {
+        tiles.map(({ name, reel }, i) => (
+          <div class="piece" style={`--order: ${i}`}>
+            <label class="tile pressable">
+              <input type="checkbox" class="visually-hidden" aria-label={`Roll the ${name}`} />
+              <span class="reel" style={`--i: ${i}`} aria-hidden="true">
+                {reel.map((digit) => <span>{digit}</span>)}
+              </span>
+            </label>
+          </div>
+        ))
+      }
+    </div>
+    <h1><span class="visually-hidden">404: </span>There’s no page here</h1>
+    <a href="/" class="home-link pressable piece" style="--order: 3">Take me home</a>
+  </main>
+</Layout>
+
+<style>
+  .lost {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 2rem;
+    padding: 5rem max(1.25rem, env(safe-area-inset-right, 0px))
+      max(3rem, env(safe-area-inset-bottom, 0px))
+      max(1.25rem, env(safe-area-inset-left, 0px));
+    font-size: max(1rem, 16px);
+    text-align: center;
+
+    & > h1 {
+      font-size: clamp(1.5rem, 5vw, 2.1rem);
+      font-weight: 800;
+      line-height: 1.25;
+    }
+  }
+
+  .tiles {
+    display: flex;
+    gap: 0.09em;
+    font-size: clamp(6rem, min(32vw, 45svh), 15rem);
+    font-weight: 800;
+    line-height: 1;
+  }
+
+  .tile {
+    --lift: 6px;
+
+    position: relative;
+    display: block;
+    inline-size: 0.82em;
+    block-size: 1.1em;
+    padding: 0;
+    overflow: hidden;
+    border-width: 3px;
+    border-radius: 0.12em;
+    background-color: var(--surface);
+    -webkit-user-select: none;
+    user-select: none;
+
+    /* The checkbox is hidden, so the tile shows its focus, as .pressable does. */
+    &:has(:focus-visible) {
+      translate: -2px -2px;
+      border-color: var(--ring);
+      box-shadow: calc(var(--lift) + 2px) calc(var(--lift) + 2px) 0 var(--ring);
+
+      @media (forced-colors: active) {
+        outline: 3px solid CanvasText;
+        outline-offset: 3px;
+      }
+    }
+
+    .piece:nth-child(2) > & {
+      background-color: var(--primary);
+      color: var(--on-primary);
+    }
+  }
+
+  .reel {
+    display: block;
+    /* Stopped on the second to last of its eight numbers. */
+    translate: 0 -75%;
+    /* Each reel takes a little longer, so they stop one after another. */
+    transition: translate calc(900ms + var(--i) * 200ms) cubic-bezier(0.2, 0.8, 0.3, 1.06);
+
+    /* The page opens with a roll. As a transition, a press can turn it back
+       from wherever it has got to. */
+    @starting-style {
+      translate: 0 -12.5%;
+    }
+
+    /* And on the second. */
+    :checked + & {
+      translate: 0 -12.5%;
+    }
+
+    & > span {
+      display: grid;
+      place-items: center;
+      /* The tile's height, less its borders. */
+      block-size: calc(1.1em - 6px);
+      /* Digits have no tails, so they'd sit low without this. */
+      padding-block-end: 0.1em;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
+  }
+
+  .home-link {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 2.875rem;
+    padding: 0.4rem 1.3rem;
+    background-color: var(--primary);
+    color: var(--on-primary);
+    font-size: 1.05em;
+    font-weight: 800;
+    text-decoration: none;
+  }
+</style>
